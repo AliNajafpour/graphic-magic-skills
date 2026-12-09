@@ -1,42 +1,62 @@
 ---
 name: blender-mcp-cinematics
 description: >-
-  Orchestrates Blender 4.2+ via Blender MCP or headless Python (bpy) scripts to
-  build raytraced 3D scenes, studio product turntables, architectural shots,
-  and clay-render pre-visualization passes for AI video pipelines. Use whenever
-  the user wants photorealistic Cycles/EEVEE 3D renders, clean non-destructive
-  modifiers, or automated Blender asset optimization/GLB export.
+  Orchestrates Blender 4.2-4.5 via Blender MCP or headless Python (bpy) scripts
+  to engineer hard-surface hero assets, bake Cycles 2K PBR texture atlases
+  (AO, Normal, Roughness/Curvature, hull decals), build raytraced studio scenes,
+  and export MikkTSpace-tangent .glb assets. Use whenever building photorealistic
+  Cycles/EEVEE Next renders or producing hero 3D web assets without falling into
+  the primitive-kitbash loophole.
 ---
 
-# Blender MCP & Headless `bpy` Cinematics
+# Blender 4.2–4.5 MCP & Headless `bpy` Cinematics
 
-Drive Blender programmatically as a deterministic raytracing studio instead of fighting manual UI clicks or messy generative mesh topology.
+Drive Blender programmatically as a deterministic hard-surface studio and Cycles texture baker — never as a shortcut for gluing raw primitives together.
 
 ## 1. Execution Modes
 
-- **Live Blender MCP Mode** (e.g., `ahujasid/blender-mcp`): Send structured `bpy` operations to an active Blender session, pull Poly Haven HDRIs/PBR textures, and capture live viewport renders for immediate visual critique.
-- **Headless CLI Mode:** Execute clean, reproducible Python build scripts via:
+- **Live Blender MCP Mode** (e.g., `ahujasid/blender-mcp`): Send structured `bpy` operations to an active Blender session, pull Poly Haven HDRIs/PBR textures, and inspect live viewport renders.
+- **Headless CLI Mode:** Execute reproducible Python build & baking scripts via:
   ```bash
-  blender --background --python build_scene.py
+  blender --background --python scripts/build_and_bake_hero.py
   ```
 
-## 2. Five-Stage Production Pipeline
+## 2. Close the "Blender Primitive Kitbash Loophole" (Two-Tier Asset Standard)
 
-Consult [bpy-lighting-patterns.md](./references/bpy-lighting-patterns.md) for reusable `bpy` configurations:
+Replacing Three.js `BoxGeometry` with hand-typed 10-vertex Python loft tubes + raw `primitive_cube_add` / `primitive_torus_add` greebles **still looks like a low-poly N64/Lego kitbash**. Enforce this strict Two-Tier standard (full implementation in [hard-surface-and-baking.md](./references/hard-surface-and-baking.md)):
 
-1. **Clean Scene & Real-World Scale:**
-   - Clear default cube/light/camera; work in meters (`1 Blender Unit = 1m`) so depth-of-field, lighting falloff, and volumetric scatter behave physically.
-   - Set color management immediately: `view_transform = 'AgX'` and `look = 'AgX - Medium High Contrast'` (Blender 4.2+).
-2. **Gray-Box & Asset Ingestion:**
-   - Block out architecture/stage with clean procedural meshes + non-destructive **Bevel** modifiers (real-world objects never have razor-sharp 90° edges; even a `0.003m` bevel catches specular highlights dramatically).
-   - Import detailed hero assets (`.glb`, `.fbx`, `.obj`, CAD) rather than hand-coding complex organic geometry; apply smooth shading + auto-normal weighting.
-3. **PBR Materials & Sculpted Lighting:**
-   - Load an HDRI into the World shader (Poly Haven) + directional/area studio softboxes (warm key + cool rim) + subtle bounded volumetric fog cube for atmospheric depth.
-   - Use Principled BSDF with roughness maps, subtle bump/normal detail, and coat/transmission where appropriate.
-4. **Cinematic Camera & Keyframe Choreography:**
-   - Set realistic cinema focal lengths (`35mm` environment wide, `50mm` natural, `85mm` hero product compression).
-   - Enable physical **Depth of Field** focused on an Empty target tracking the hero subject.
-   - Keyframe smooth Bezier interpolation curves (`handle_left_type = 'AUTO_CLAMPED'`).
-5. **Viewport Critique Loop & Output:**
-   - Render a fast low-sample preview (`640x360`, 16 samples or EEVEE) first and inspect the image directly to verify composition, grounding, and exposure before committing to a full-resolution Cycles render.
-   - **Bonus Hybrid Track:** Export a clean fast clay/depth pass from Blender and feed it into AI video generators (Kling / Veo / Seedance) for stylized renders with 100% locked camera geometry, or export an optimized `.glb` directly into `realtime-3d-webgl` / `scroll-flipbook-3d`.
+### Tier 1 — Sourced / AI-Generated Hero `.glb` (Preferred for Complex Heroes)
+- Source real CC0 / licensed / AI-generated `.glb` meshes (Sketchfab CC0, Poly Haven, Tripo3D, Meshy, Hunyuan-3D).
+- Inspect topology, recenter pivot origin at real-world scale (`1 BU = 1m`), re-shade with calibrated Principled BSDF v4 materials, and optimize with `gltf-transform` (Meshopt/Draco + WebP/KTX2).
+
+### Tier 2 — Bespoke Headless `bpy` Hard-Surface Engineering (Strict Minimum Bar)
+Only use bespoke `bpy` geometry when designing custom vehicles, spacecraft, hardware, or architecture — and **NEVER** ship bare lofted tubes + un-beveled primitive greebles. Every Tier 2 hero asset MUST satisfy all five gates:
+1. **Boolean Panel Cuts & Recessed Bays:** Carve real panel grooves, recessed engine intakes, inset hatches, and sunken cockpit tubs using `BOOLEAN` (`EXACT` solver) — not flat boxes slapped onto an uncut hull.
+2. **Edge Catchlights & Shading Discipline:** Apply angle-limited `BEVEL` (`clamp_overlap=True`, `segments=2–3`) + `WEIGHTED_NORMAL` (`keep_sharp=True`) and `SUBSURF` with Blender 4.2+ `crease_edge` attributes so metallic highlights bend cleanly across chamfered seams.
+3. **Automated Collision & Clearance Audit:** Run a world-space `BVHTree` overlap check between major sub-assemblies (e.g., warp rings, nacelles, wings, struts) before export so parts **never clip through each other**.
+4. **Cockpit / Interior Continuity:** If the WebGL app supports an interior/cockpit camera, model the canopy rails, recessed glareshield, and angled MFD bezels **inside the `.glb`** with dedicated material slots and UVs (preventing runtime `BoxGeometry` cockpit swaps).
+5. **Smart UV + Cycles 2K PBR Baking + Hull Decals:** Unwrap cleanly with `uv.smart_project`, composite procedural curvature edge-wear + cavity grime + hull stencil decals/markings, bake **2K BaseColor, AO, Tangent-Space Normal, Metallic, and Roughness** maps in headless Cycles, wire `glTF Material Output` -> `Occlusion`, and export `.glb` with `export_tangents=True` (MikkTSpace).
+
+## 3. Five-Stage Production Pipeline
+
+Consult [bpy-lighting-patterns.md](./references/bpy-lighting-patterns.md) and [hard-surface-and-baking.md](./references/hard-surface-and-baking.md):
+
+1. **Clean Scene, Real-World Scale & AgX Color:**
+   - Clear default objects; model in meters (`1 Blender Unit = 1m`).
+   - Set `scene.view_settings.view_transform = 'AgX'` and `look = 'AgX - Medium High Contrast'` immediately.
+2. **Tier 1 Ingestion or Tier 2 Hard-Surface Engineering:**
+   - Build or import hero geometry, run the `BVHTree` collision check, and verify clean smooth shading + weighted normals.
+3. **Cycles 2K Texture Baking (for WebGL `.glb` Delivery):**
+   - Bake 2K Albedo (via `EMIT` pass so metals never bake black), `AO`, `NORMAL` (`TANGENT`, `+X +Y +Z`), `Metallic`, and `Roughness`, pack into `.glb` with `export_tangents=True`.
+4. **Sculpted Lighting & World HDRI (for Raytraced Renders):**
+   - Load a Poly Haven `.hdr`/`.exr` into the World shader (with a light-path background switch so dark backdrops keep rich HDR reflections) + warm key / cool rim studio softboxes.
+5. **Cinema Camera, Fast Preview & Critique Loop:**
+   - Use realistic cinema lenses (`35mm` wide, `50mm` natural, `85mm` hero compression) with physical DOF tracked to an Empty target and `AUTO_CLAMPED` Bezier keyframes.
+   - Render a fast preview (`640×360`, 16 samples Cycles or `BLENDER_EEVEE_NEXT`) and visually inspect before committing to full-res renders or WebGL integration.
+
+## 4. Blender 4.2–4.5 API Compatibility Quick Guardrails
+
+- **EEVEE Engine Enum:** Use `'BLENDER_EEVEE_NEXT'` (Blender 4.2+ removed `'BLENDER_EEVEE'`).
+- **Principled BSDF v4 Sockets:** Use `'Coat Weight'`, `'Specular IOR Level'`, `'Transmission Weight'`, `'Subsurface Weight'`, `'Emission Color'`, `'Emission Strength'` (legacy 3.x names throw `KeyError`).
+- **Auto-Smooth Removed (4.1+):** Never access `mesh.use_auto_smooth` — use `bpy.ops.object.shade_smooth()` + `WEIGHTED_NORMAL` (`keep_sharp=True`) or mark sharp edges explicitly.
+- **Edge Creases (4.0+):** Never access `bmesh.edges.layers.crease` — write to `mesh.attributes['crease_edge']`.

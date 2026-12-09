@@ -25,13 +25,15 @@ Most viral "3D product websites" on X are **not** real-time WebGL—they are hig
      node skills/scroll-flipbook-3d/scripts/slice-frames.mjs <input.mp4> <output-dir> --fps 24 --width 1920 --quality 82
      ```
    - Target **90 to 180 frames** total (balance smoothness vs. payload; keep total sequence under ~8–15 MB via WebP quality `78–84`).
-3. **Build the HiDPI Canvas Scrubber:**
+3. **Build the Progressive, Memory-Budgeted HiDPI Canvas Scrubber:**
+   - **NEVER block initial interactivity with `await Promise.all()` over all 180 frames**—that stalls Time-to-Interactive for seconds on mobile networks and can OOM iOS Safari (`180 × 1920×1080×4 ≈ 1.49 GB` of uncompressed RGBA bitmaps!).
    - Follow [canvas-scrubber-pattern.md](./references/canvas-scrubber-pattern.md) for:
-     - Progressive preloading with a minimalist `00% -> 100%` preloader and curtain-wipe reveal (render Frame 0 immediately so LCP is fast).
-     - Retina-sharp `<canvas>` drawing (`devicePixelRatio` capped at 2) with exact `object-fit: cover` / `contain` math on resize.
-     - **Lenis** smooth scroll synced to **GSAP `ScrollTrigger`** (`pin: true`, `scrub: 0.5`, `end: "+=4000"`) with damped frame interpolation so fast scroll wheels never jump harshly.
+     - **3-Tier Progressive Priority Loading:** Render Frame `0` immediately on arrival (fast LCP), load the **first 15 frames + every `N`th decimated keyframe** first so interactive scrubbing unlocks in `< 1s`, promote frames around the active playhead if the user scrubs ahead (drawing the nearest loaded frame with zero blank flashes), and stream remaining frames cooperatively via `requestIdleCallback` with bounded concurrency.
+     - **Off-Thread `createImageBitmap` Decoding + Fallback:** Decode WebP blobs off the main thread (`createImageBitmap(blob, { resizeWidth })`) to prevent scroll-jank, falling back gracefully to `HTMLImageElement` + `img.decode()` when unsupported.
+     - **DPR-Aware Memory Budgeting:** Cap DPR (`1.5` on mobile, `2.0` on desktop), decode bitmaps no wider than the actual canvas pixel width, and enforce a RAM ceiling (`~160 MB` mobile / `~480 MB` desktop) that pins Tier-1 keyframes + an active sliding window while calling `bitmap.close()` on distant evicted frames.
+     - **Lenis** smooth scroll synced to **GSAP `ScrollTrigger`** (`pin: true`, `scrub: 0.5`, `end: "+=4200"`) with `prefers-reduced-motion` static fallback.
 4. **Synchronize Editorial Copy Beats:**
    - Map 3–5 concise typographic callouts to explicit scroll progress windows (e.g., `0.00–0.18`, `0.25–0.45`, `0.55–0.75`, `0.82–1.00`).
    - Keep text off the focal center of the product; place copy in clean asymmetric margins with `prefers-reduced-motion` fallback showing static keyframe states.
 5. **Run Visual QA:**
-   - Execute `visual-qa-loop` across scroll `0%, 25%, 50%, 75%, 100%` on desktop and mobile. Verify there is **no visible color seam** between the canvas frame background and the page background.
+   - Expose `window.renderAt(progress)` (loading the exact target frame if not yet in cache) and execute `visual-qa-loop` across scroll `0%, 25%, 50%, 75%, 100%` on desktop and mobile. Verify there is **no visible color seam** between the canvas frame background and the page background, zero blank frames on rapid jumps, and crisp typography at every beat.
