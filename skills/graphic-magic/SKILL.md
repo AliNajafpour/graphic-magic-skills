@@ -1,5 +1,5 @@
 ---
-name: graphic-magic-director
+name: graphic-magic
 description: >-
   Master art director and pipeline router for studio-grade 2D motion graphics,
   interactive 2D UI animations, shaders, and 3D scenes. Use first whenever the

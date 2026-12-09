@@ -10,7 +10,7 @@ Naive prompts produce 2010 plastic 3D cubes, robotic linear fades, and generic A
 
 | Skill | Category | What It Teaches Your Agent |
 | :--- | :--- | :--- |
-| [`graphic-magic-director`](skills/graphic-magic-director/SKILL.md) | **Orchestrator** | Triages any visual/motion request, picks the right 2D or 3D pipeline, builds a reference-grounded `BRIEF.md`, enforces staged execution, and gates delivery on visual QA. |
+| [`graphic-magic`](skills/graphic-magic/SKILL.md) | **Orchestrator** | Triages any visual/motion request, picks the right 2D or 3D pipeline, builds a reference-grounded `BRIEF.md`, enforces staged execution, and gates delivery on visual QA. |
 | [`2d-motion-videos`](skills/2d-motion-videos/SKILL.md) | **2D Video** | Viral YouTube & X 2D motion graphics (**Remotion**, **Motion Canvas**, **Manim**): documentary continuous pan/zoom, kinetic typography, spring physics, micro-SFX/beat sync, halftone & grain finishing passes. |
 | [`2d-ui-motion-craft`](skills/2d-ui-motion-craft/SKILL.md) | **2D Web UI** | Design-engineering micro-interactions (**Motion / Framer Motion**, **GSAP**, **SVG Filters**, **Canvas 2D**): interruptible springs, feedback-before-commit, `layoutId` morphing, gooey/liquid-glass filters, 60fps GPU-only discipline. |
 | [`scroll-flipbook-3d`](skills/scroll-flipbook-3d/SKILL.md) | **Hybrid 3D** | The Apple-style exploded product scroll trick: AI keyframe/video generation → FFmpeg WebP frame slicing (`scripts/slice-frames.mjs`) → HiDPI `<canvas>` scrubber synced with **Lenis + GSAP ScrollTrigger**. |
