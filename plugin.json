@@ -1,5 +1,6 @@
 {
   "name": "graphic-magic-skills",
   "description": "Studio-grade 2D motion graphics, UI motion craft, real-time 3D WebGL/WebGPU, Apple-style scroll flipbooks, Gaussian splats, Blender MCP cinematics, and closed visual QA loops for AI coding agents.",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "repository": "https://github.com/AliNajafpour/graphic-magic-skills"
 }

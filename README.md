@@ -47,19 +47,19 @@ flowchart TD
 
 ### Universal Install (Claude Code, Codex, Cursor, Antigravity)
 ```bash
-npx skills add <your-github-username>/graphic-magic-skills
+npx skills add AliNajafpour/graphic-magic-skills
 ```
 
 ### Antigravity (Plugin Install)
 Clone directly into your global plugins folder (or your workspace `.agents/plugins/`):
 ```bash
-git clone https://github.com/<your-github-username>/graphic-magic-skills.git ~/.gemini/config/plugins/graphic-magic-skills
+git clone https://github.com/AliNajafpour/graphic-magic-skills.git ~/.gemini/config/plugins/graphic-magic-skills
 ```
 
 ### Claude Code (Plugin / Local Skills)
 ```bash
 # Install via skills CLI
-npx skills add <your-github-username>/graphic-magic-skills --agent claude-code
+npx skills add AliNajafpour/graphic-magic-skills --agent claude-code
 
 # Or clone into ~/.claude/skills/
 ```
