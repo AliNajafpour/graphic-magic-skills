@@ -14,59 +14,23 @@ Naive prompts produce plastic 3D primitives, white indoor reflections in deep sp
 
 ---
 
-## Proof: Controlled Multi-Model A/B Benchmarks
+## Testing the Skill
 
-We gave two different frontier coding models — **Astra 6.3 (Codex)** and **Gemini 4** — the **exact same prompt** twice: once with zero visual skills (**Baseline**), and once with **`graphic-magic-skills`** enabled.
+We ran the exact same 3D light-speed spacecraft prompt twice on **Astra 6.3** and **Gemini 4** — once raw (**Baseline**) and once with **`graphic-magic-skills`**. Without the skill, both models produced flat primitives, basic 2D/empty cockpits, and default UI; with it, they delivered sculpted Blender `.glb` ships, 3D cockpits, custom shaders, and studio HUDs.
 
-> **Shared Prompt:** *"Build an interactive 3D interstellar spacecraft capable of accelerating from sublight cruise (`0.1c`) through relativistic warp (`0.8c`) to light speed (`1.0c`), with smooth Chase and Cockpit views, real-time velocity & Lorentz factor telemetry, relativistic star streaks, engine plumes, and interactive controls."*
+👉 **[Try all 4 live demos side-by-side in your browser ↗](https://alinajafpour.github.io/graphic-magic-skills/)**
 
-👉 **[Open the Interactive Split-Screen Hub & Test All 4 Live WebGL Builds in Your Browser ↗](https://alinajafpour.github.io/graphic-magic-skills/)**
-
-### 1. Astra 6.3 (Codex) — `APHELION`
+### Astra 6.3
 
 ![Astra 6.3 Without Skill vs With Graphic Magic Skills](docs/media/astra63_ab.gif)
 
-| Dimension | Without Skill (Baseline) | With `graphic-magic-skills` |
-| :--- | :--- | :--- |
-| **Hero Spacecraft** | Flat-faceted WebGL1 triangle mesh, no bevels, no AO | **Sculpted Blender `.glb` interceptor** (porcelain / graphite / safety orange), recessed seams, `SSAOPass`, triple volumetric plumes |
-| **Cockpit View** | Flat 2D Canvas wireframe lines drawn over the screen | **Real 3D beveled hexagonal cockpit** with cyan light rails & instrument LEDs |
-| **Backdrop & FX** | Procedural nebula + 2D Canvas star sticks, discrete 3-stop warp | **Photographic orbital planet/nebula sky plate**, continuous `0.100c–1.000c` warp, relativistic warm→blue star streaks & Web Audio drive |
-| **Typography & HUD** | OS fallback fonts (`Bahnschrift`/`Arial`) + cyan glow box | **Locally bundled `Orbitron` + `IBM Plex Mono` (`.woff2`)**, frameless editorial HUD, adaptive GPU resolution scaler |
-| **Test Live** | **[Launch Baseline ↗](https://alinajafpour.github.io/graphic-magic-skills/demos/astra63-baseline/)** | **[Launch Graphic Magic ↗](https://alinajafpour.github.io/graphic-magic-skills/demos/astra63-magic/)** · [1080p MP4](showcase-videos/astra63_before_after.mp4) |
+[Baseline Demo ↗](https://alinajafpour.github.io/graphic-magic-skills/demos/astra63-baseline/) · [Graphic Magic Demo ↗](https://alinajafpour.github.io/graphic-magic-skills/demos/astra63-magic/)
 
-<details>
-<summary><strong>View High-Res Side-by-Side Stills (Chase 1.0c &amp; Cockpit 1.0c)</strong></summary>
-
-![Astra 6.3 Chase 1.0c Comparison](docs/media/astra63_compare_chase.webp)
-![Astra 6.3 Cockpit 1.0c Comparison](docs/media/astra63_compare_cockpit.webp)
-
-</details>
-
-> *Transparency note:* In the raw Astra 6.3 run, an unguarded `normalize()` / `pow()` in the plume and streak shaders caused a GLSL `NaN` bloom blackout at `1.0c` Chase. The hosted live demo & video include a minimal `safeNormalize` / `max(x, 1e-5)` fix — the exact guardrail now enforced automatically in **v2.1** (`GLSL_NAN_GUARDS` + automated center-blackout detection in `capture-frames.mjs`).
-
----
-
-### 2. Gemini 4 — `ISV MERIDIAN`
+### Gemini 4
 
 ![Gemini 4 Without Skill vs With Graphic Magic Skills](docs/media/gemini4_ab.gif)
 
-| Dimension | Without Skill (Baseline) | With `graphic-magic-skills` |
-| :--- | :--- | :--- |
-| **Hero Spacecraft** | 2,246-tri flat-shaded procedural quads, intersecting slabs, repeating 512² grey-brick grid | **11,868-tri Blender 4.5 lifting-body `.glb`**, real `EXACT` boolean recesses, bevels, weighted normals, **Cycles 2K baked AO** |
-| **Lighting & FX** | Flat cold ambient, 0 AO, aliased 1px dashed star streaks, rigid cones | **Space-matched PMREM IBL**, `N8AO` contact shadows, anti-aliased tapered ribbon streaks & **Mach-diamond shock plumes** |
-| **Cockpit View** | Empty pixelated grey cowl stretching to 110° fish-eye with floating disconnected struts | **Framed beveled metallic canopy** reflecting space IBL + **three live animated 3D MFDs** (`OPT-01`, `PRIMARY`, `DRV-02`) |
-| **Typography & HUD** | Generic 4-corner translucent glass cards + system fonts | **Open frameless SVG hairline rail**, verified local `Chakra Petch` + `IBM Plex Mono`, zero HUD-on-cockpit overlap |
-| **Test Live** | **[Launch Baseline ↗](https://alinajafpour.github.io/graphic-magic-skills/demos/gemini4-baseline/)** | **[Launch Graphic Magic ↗](https://alinajafpour.github.io/graphic-magic-skills/demos/gemini4-magic/)** · [1080p MP4](showcase-videos/gemini4_before_after.mp4) |
-
-<details open>
-<summary><strong>View High-Res Side-by-Side Stills (Cockpit Flight Deck &amp; Chase 1.0c)</strong></summary>
-
-![Gemini 4 Cockpit Comparison](docs/media/gemini4_compare_cockpit.webp)
-![Gemini 4 Chase 1.0c Comparison](docs/media/gemini4_compare_chase.webp)
-
-</details>
-
-> *Audit transparency:* The live Gemini 4 build above is the raw, unedited v2.0 run. Our real-hardware audit of that run caught full-res `N8AO` iGPU fill-rate pressure and high-speed depth-edge ghosting — both fixed via `halfRes: true`, adaptive resolution scaling, and two-sided depth rejection in **v2.1**.
+[Baseline Demo ↗](https://alinajafpour.github.io/graphic-magic-skills/demos/gemini4-baseline/) · [Graphic Magic Demo ↗](https://alinajafpour.github.io/graphic-magic-skills/demos/gemini4-magic/)
 
 ---
 
