@@ -158,30 +158,6 @@ npx skills add AliNajafpour/graphic-magic-skills --agent claude-code
 
 ---
 
-## Running a Clean A/B Benchmark
-
-When an Antigravity / Claude Code plugin is **enabled**, its `rules/AGENTS.md` is injected into conversations automatically. Even though v2.0 scopes Rule #1 tightly so it does not hijack small edits, running a strict **Baseline (A) vs. Graphic Magic (B)** benchmark on a dedicated showcase prompt still requires isolating the control run cleanly:
-
-1. **Control Run (Baseline A — Plugin Disabled):**
-   - Open your agent's **Plugins Manager** (or temporarily disable `graphic-magic-skills`) and **toggle `graphic-magic-skills` OFF** so neither `rules/AGENTS.md` nor any skill descriptions are loaded.
-   - Start a fresh conversation and run your exact visual showcase prompt (without `/graphic-magic`).
-2. **Treatment Run (Graphic Magic B — Plugin Enabled):**
-   - Toggle `graphic-magic-skills` **ON**.
-   - Start a fresh conversation and run the **exact same prompt** prefixed with `/graphic-magic`.
-3. **Objective Evaluation:**
-   - Run `skills/visual-qa-loop/scripts/capture-frames.mjs` against both preview URLs using the same `--actions` matrix (idle, peak climax, view switches, drag-orbit, mobile).
-   - Score both builds side by side using the **10-Point Studio Scorecard** ([`studio-scorecard.md`](skills/visual-qa-loop/references/studio-scorecard.md)) across geometry, baked PBR/AO, scene-matched IBL, optical shaders, bloom/color integrity, framing/FOV safety, HUD craft, font loading, motion/audio, and runtime telemetry.
-
----
-
-## Core Philosophy
-
-1. **Right pipeline & real assets beat brute-force code.** Never ask an LLM to approximate a hero object with raw primitives or untextured Python kitbashes when Tier 1 `.glb` assets, Tier 2 Cycles-baked PBR meshes, or progressive WebP flipbooks look 10x better.
-2. **Optical honesty & physics over cheap tropes.** Scene-matched IBL, real crevice AO, Linear-HDR optical shaders, post-`OutputPass` sRGB IGN grain, damped springs, and verified typography separate studio work from AI slop.
-3. **Never stop at "0 console errors."** Every showcase passes through a multi-state capture, `>= 8.5/10` Art Director Scorecard, and mandatory Look-Dev Escalation Pass before delivery.
-
----
-
 ## License
 
 MIT
