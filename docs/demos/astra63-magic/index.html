@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aphelion · Interstellar Flight</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="hud.css">
+</head>
+<body>
+<canvas aria-label="Aphelion flying through a nebula"></canvas>
+<div id="message" role="status">Starting flight systems…</div>
+<header>
+ <h1><svg viewBox="0 0 46 36" aria-hidden="true"><path d="M1 34 21 2h7L10 34zm14 0L30 8l15 26-21-9 4-6 5 3-3-5-10 17z"/></svg>APHELION</h1>
+ <div id="heading" aria-hidden="true"><div>350<span>355</span><strong>000</strong><span>005</span>010</div><i></i></div>
+ <nav aria-label="Flight controls">
+  <div class="views" role="group" aria-label="Camera">
+   <button id="chase" aria-pressed="true" title="Chase view (C)"><svg viewBox="0 0 24 24"><path d="m12 3 9 17-9-4-9 4z"/></svg>Chase</button>
+   <button id="cockpit" aria-pressed="false" title="Cockpit view (C)"><svg viewBox="0 0 24 24"><path d="M2 17v-4a10 10 0 0 1 20 0v4h-5l-2-3H9l-2 3zM6 6l3 5m9-5-3 5M8 21h8"/></svg>Cockpit</button>
+  </div>
+  <button id="sound" class="icon" title="Sound (M)" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
+  <button id="screen" class="icon" title="Fullscreen (F)" aria-label="Fullscreen" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="off" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/><path class="on" d="M10 4v6H4m16 0h-6V4m0 16v-6h6M4 14h6v6"/></svg></button>
+ </nav>
+</header>
+<svg id="sight" viewBox="0 0 96 54" aria-hidden="true"><path d="M5 27h22m42 0h22M48 4v8M48 42v8M38 16a15 15 0 0 0 0 22m20 0a15 15 0 0 0 0-22"/><circle cx="48" cy="27" r="2" fill="currentColor"/></svg>
+<footer>
+ <div class="data">
+  <div><label for="velocity">Velocity</label><div><output id="velocity">0.100</output><em>c</em></div></div>
+  <div><label for="lorentz">Lorentz factor</label><div><output id="lorentz">1.005</output><em>γ</em></div></div>
+ </div>
+ <div id="drive">
+  <div class="row"><label for="throttle">Warp drive</label><span id="mode" role="status">Cruise</span></div>
+  <div class="track"><div id="ticks"></div><div id="fill"></div><input id="throttle" type="range" min="100" max="1000" step="1" value="100" aria-label="Warp drive velocity"></div>
+  <div class="marks"><button data-v="100">0.1c</button><button data-v="800">0.8c</button><button data-v="1000">1.0c</button></div>
+ </div>
+ <button id="jump" title="Jump to light speed (Space)"><svg viewBox="0 0 31 22"><path d="M1 2h6l6 9-6 9H1l6-9zm9 0h6l6 9-6 9h-6l6-9zm9 0h6l6 9-6 9h-6l6-9z"/></svg><span>Jump</span><kbd>Space</kbd></button>
+</footer>
+<script src="three.js"></script>
+<script src="assets.js"></script>
+<script src="flight.js"></script>
+</body></html>

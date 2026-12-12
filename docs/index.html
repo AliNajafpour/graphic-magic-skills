@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Graphic Magic Skills v2.1 — Interactive A/B Showcase</title>
+  <meta name="description" content="Same prompt. Same AI model. Side-by-side live WebGL A/B benchmarks showing the impact of graphic-magic-skills across Astra 6.3 and Gemini 4." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23090b10'/%3E%3Cpath d='M16 5L26 25L16 20L6 25Z' fill='none' stroke='%23f97316' stroke-width='2.2'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #080a0f;
+      --surface: #0e121a;
+      --surface-2: #141925;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text: #eef2f8;
+      --muted: #8c98ab;
+      --accent: #f97316;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.12);
+      --radius: 12px;
+      --mono: ui-monospace, "Cascadia Code", "IBM Plex Mono", Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.55;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(14px);
+      background: rgba(8, 10, 15, 0.82);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      font-size: 14px;
+      text-transform: uppercase;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(249, 115, 22, 0.35);
+      color: var(--accent);
+      font-size: 13px;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .install-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #d6dfec;
+      cursor: pointer;
+      transition: border-color .18s ease, background .18s ease;
+    }
+    .install-pill:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+    .install-pill span.copy-tag {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform .15s ease, border-color .18s ease, background .18s ease;
+    }
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+      transform: translateY(-1px);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b0d12;
+    }
+    .btn-primary:hover {
+      background: #fb8532;
+      border-color: #fb8532;
+    }
+    .hero {
+      padding: 64px 0 42px;
+      border-bottom: 1px solid var(--border);
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(32px, 5vw, 54px);
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      max-width: 820px;
+    }
+    .lead {
+      margin: 0 0 26px;
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .prompt-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-size: 13.5px;
+      color: #cfd8e6;
+      max-width: 880px;
+    }
+    .prompt-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    section.benchmark {
+      padding: 52px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .section-head h2 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    @media (max-width: 860px) {
+      .compare-grid { grid-template-columns: 1fr; }
+      .install-pill { display: none; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card.is-magic {
+      border-color: rgba(249, 115, 22, 0.35);
+      box-shadow: 0 18px 50px -28px rgba(249, 115, 22, 0.35);
+    }
+    .thumb-wrap {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #05070c;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform .35s ease;
+    }
+    .card:hover .thumb-wrap img {
+      transform: scale(1.025);
+    }
+    .badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      backdrop-filter: blur(8px);
+    }
+    .badge-base {
+      background: rgba(15, 20, 30, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #cbd5e1;
+    }
+    .badge-magic {
+      background: rgba(249, 115, 22, 0.92);
+      color: #0b0d12;
+    }
+    .card-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+    .card-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card-title-row h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+    .card-meta {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .specs {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 7px;
+      font-size: 13.5px;
+      color: #c2ccdc;
+    }
+    .specs li {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+    }
+    .specs li .dot {
+      flex: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-top: 7px;
+      background: #475569;
+    }
+    .card.is-magic .specs li .dot {
+      background: var(--accent);
+    }
+    .card-foot {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .footnote {
+      margin-top: 16px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .footnote code {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      background: var(--surface-2);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .install-section {
+      padding: 52px 0 68px;
+    }
+    .code-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 20px;
+    }
+    @media (max-width: 760px) {
+      .code-grid { grid-template-columns: 1fr; }
+    }
+    .code-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .code-card h4 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-family: var(--mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: #e2e8f0;
+      overflow-x: auto;
+    }
+    /* Full-screen split comparator modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #06080d;
+      display: none;
+      flex-direction: column;
+    }
+    .modal.is-open { display: flex; }
+    .modal-bar {
+      height: 52px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #0a0d14;
+    }
+    .modal-title {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #dce4f0;
+    }
+    .modal-panes {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      background: var(--border);
+      min-height: 0;
+    }
+    @media (max-width: 900px) {
+      .modal-panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    }
+    .pane {
+      position: relative;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .pane-bar {
+      height: 34px;
+      padding: 0 12px;
+      background: #0e131d;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .pane-bar.magic { color: var(--accent); }
+    .pane iframe {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      background: #000;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 42px;
+      color: var(--muted);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#">
+        <span class="brand-mark">▲</span>
+        <span>Graphic Magic Skills <span style="color:var(--muted);font-weight:400">v2.1</span></span>
+      </a>
+      <div class="nav-actions">
+        <button class="install-pill" id="copy-cmd" type="button" title="Copy install command">
+          <span>npx skills add AliNajafpour/graphic-magic-skills</span>
+          <span class="copy-tag" id="copy-label">COPY</span>
+        </button>
+        <a class="btn" href="https://github.com/AliNajafpour/graphic-magic-skills" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Controlled Multi-Model A/B Benchmark</div>
+      <h1>Same prompt. Same AI model. Night-and-day 3D craft.</h1>
+      <p class="lead">
+        We gave two frontier coding models — <strong>Astra 6.3</strong> and <strong>Gemini 4</strong> — the exact same interactive interstellar spacecraft prompt twice: once with zero visual skills (<strong>Baseline</strong>), and once with <strong>Graphic Magic Skills</strong> enabled. Test all four live WebGL builds directly in your browser below.
+      </p>
+      <div class="prompt-box">
+        <div class="prompt-label">Shared Benchmark Prompt</div>
+        "Build an interactive 3D interstellar spacecraft capable of accelerating from sublight cruise (0.1c) through relativistic warp (0.8c) to light speed (1.0c), with smooth Chase and Cockpit views, real-time velocity &amp; Lorentz factor telemetry, relativistic star streaks, engine plumes, and interactive controls."
+      </div>
+    </section>
+
+    <!-- BENCHMARK 1: ASTRA 6.3 -->
+    <section class="benchmark" id="astra63">
+      <div class="section-head">
+        <div>
+          <h2>Benchmark 01 — Astra 6.3 (Codex)</h2>
+          <p>APHELION · Interceptor Hull, 3D Beveled Cockpit &amp; Orbital Nebula Backdrop</p>
+        </div>
+        <button class="btn btn-primary" type="button" data-split="astra">Compare Live Side-by-Side</button>
+      </div>
+
+      <div class="compare-grid">
+        <article class="card">
+          <div class="thumb-wrap">
+            <img src="./media/astra63_baseline_10c.webp" alt="Astra 6.3 Baseline without Graphic Magic Skills" loading="eager" />
+            <span class="badge badge-base">Without Skill · Baseline</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <h3>Raw WebGL1 Triangle-Soup Ship</h3>
+              <span class="card-meta">0.93 MB · Standalone</span>
+            </div>
+            <ul class="specs">
+              <li><span class="dot"></span><span>Hand-coded flat-faceted triangle mesh with no bevels, recessed panels, or AO</span></li>
+              <li><span class="dot"></span><span>Flat 2D Canvas line-drawn cockpit overlay instead of real 3D cockpit geometry</span></li>
+              <li><span class="dot"></span><span>Default OS fallback fonts (Bahnschrift / Arial), discrete 3-stop throttle, 2D Canvas star sticks</span></li>
+            </ul>
+            <div class="card-foot">
+              <a class="btn" href="./demos/astra63-baseline/" target="_blank" rel="noopener">Launch Baseline Demo ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card is-magic">
+          <div class="thumb-wrap">
+            <img src="./media/astra63_magic_10c.webp" alt="Astra 6.3 with Graphic Magic Skills" loading="eager" />
+            <span class="badge badge-magic">With Graphic Magic</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <h3>Blender .glb Hero + 3D Sculpted Cockpit</h3>
+              <span class="card-meta">3.54 MB · Three.js + PostFX</span>
+            </div>
+            <ul class="specs">
+              <li><span class="dot"></span><span>Sculpted Blender <code>.glb</code> interceptor (porcelain white / graphite / safety orange) with recessed seams, <code>SSAOPass</code> &amp; triple volumetric plumes</span></li>
+              <li><span class="dot"></span><span>Real 3D beveled hexagonal cockpit with cyan light rails, photographic orbital planet backdrop &amp; continuous <code>0.100c–1.000c</code> throttle</span></li>
+              <li><span class="dot"></span><span>Locally bundled <code>Orbitron</code> + <code>IBM Plex Mono</code> (.woff2), frameless editorial HUD, Web Audio engine &amp; adaptive GPU scaler</span></li>
+            </ul>
+            <div class="card-foot">
+              <a class="btn btn-primary" href="./demos/astra63-magic/" target="_blank" rel="noopener">Launch Graphic Magic Demo ↗</a>
+            </div>
+          </div>
+        </article>
+      </div>
+      <p class="footnote">
+        <strong>Transparency note:</strong> In the raw Astra 6.3 run, an unguarded <code>normalize()</code> / <code>pow()</code> in the engine plume &amp; streak shaders triggered a GLSL <code>NaN</code> bloom blackout at <code>1.0c</code> Chase. This hosted build applies a minimal <code>safeNormalize</code> / <code>max(x, 1e-5)</code> guard — the exact guardrail now enforced automatically in <code>graphic-magic-skills v2.1</code>.
+      </p>
+    </section>
+
+    <!-- BENCHMARK 2: GEMINI 4 -->
+    <section class="benchmark" id="gemini4">
+      <div class="section-head">
+        <div>
+          <h2>Benchmark 02 — Gemini 4</h2>
+          <p>ISV MERIDIAN · Blender Cycles 2K Baked PBR, Space-Matched IBL &amp; Live 3D Cockpit MFDs</p>
+        </div>
+        <button class="btn btn-primary" type="button" data-split="gemini">Compare Live Side-by-Side</button>
+      </div>
+
+      <div class="compare-grid">
+        <article class="card">
+          <div class="thumb-wrap">
+            <img src="./media/gemini4_baseline_chase.webp" alt="Gemini 4 Baseline without Graphic Magic Skills" loading="lazy" />
+            <span class="badge badge-base">Without Skill · Baseline</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <h3>Procedural Quads &amp; Broken Cockpit</h3>
+              <span class="card-meta">0.08 MB · Raw WebGL2</span>
+            </div>
+            <ul class="specs">
+              <li><span class="dot"></span><span>2,246-tri flat-shaded procedural hull with intersecting slabs, 0 MSAA &amp; repeating 512² grey-brick texture</span></li>
+              <li><span class="dot"></span><span>Crunchy 1px aliased dashed star streaks &amp; generic 4-corner translucent glass HUD cards with system fonts</span></li>
+              <li><span class="dot"></span><span>Empty pixelated cockpit cowl that stretches to 110° fish-eye with floating disconnected struts at 1.0c</span></li>
+            </ul>
+            <div class="card-foot">
+              <a class="btn" href="./demos/gemini4-baseline/" target="_blank" rel="noopener">Launch Baseline Demo ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card is-magic">
+          <div class="thumb-wrap">
+            <img src="./media/gemini4_magic_chase.webp" alt="Gemini 4 with Graphic Magic Skills" loading="lazy" />
+            <span class="badge badge-magic">With Graphic Magic</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <h3>Cycles 2K Baked Hull + Live 3D MFDs</h3>
+              <span class="card-meta">2.17 MB · Three.js + N8AO</span>
+            </div>
+            <ul class="specs">
+              <li><span class="dot"></span><span>11,868-tri Blender 4.5 lifting-body <code>.glb</code> with real boolean recesses, bevels, weighted normals &amp; Cycles 2K baked AO</span></li>
+              <li><span class="dot"></span><span>Space-matched PMREM IBL (zero white-box reflections), silky tapered ribbon streaks &amp; Mach-diamond exhaust plumes</span></li>
+              <li><span class="dot"></span><span>Framed metallic cockpit with <strong>three crisp live 3D MFDs</strong>, zero HUD collision &amp; verified <code>Chakra Petch</code> + <code>IBM Plex Mono</code></span></li>
+            </ul>
+            <div class="card-foot">
+              <a class="btn btn-primary" href="./demos/gemini4-magic/" target="_blank" rel="noopener">Launch Graphic Magic Demo ↗</a>
+            </div>
+          </div>
+        </article>
+      </div>
+      <p class="footnote">
+        <strong>Audit transparency:</strong> This live build is the exact unedited Gemini 4 v2.0 output. Our hardware audit of this run caught iGPU fill-rate pressure from full-res N8AO + depth-edge ghosting — both fixed via half-res N8AO, adaptive resolution scaling, and two-sided depth rejection in <code>v2.1</code>.
+      </p>
+    </section>
+
+    <section class="install-section">
+      <div class="section-head">
+        <div>
+          <h2>Install Graphic Magic Skills v2.1</h2>
+          <p>Works with Antigravity, Claude Code, Codex, and Cursor via the open Agent Skills standard.</p>
+        </div>
+      </div>
+      <div class="code-grid">
+        <div class="code-card">
+          <h4>Universal Install (Skills CLI)</h4>
+          <pre>npx skills add AliNajafpour/graphic-magic-skills</pre>
+        </div>
+        <div class="code-card">
+          <h4>Antigravity Plugin Install</h4>
+          <pre>git clone https://github.com/AliNajafpour/graphic-magic-skills.git ~/.gemini/config/plugins/graphic-magic-skills</pre>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Built by Ali Najafpour · MIT License</span>
+      <a href="https://github.com/AliNajafpour/graphic-magic-skills" target="_blank" rel="noopener">github.com/AliNajafpour/graphic-magic-skills</a>
+    </footer>
+  </main>
+
+  <!-- Split-screen live comparator -->
+  <div class="modal" id="split-modal" role="dialog" aria-modal="true" aria-label="Live side-by-side comparison">
+    <div class="modal-bar">
+      <div class="modal-title" id="modal-title">Live Side-by-Side Comparison</div>
+      <button class="btn" id="close-modal" type="button">Close (Esc)</button>
+    </div>
+    <div class="modal-panes">
+      <div class="pane">
+        <div class="pane-bar">
+          <span>Without Skill · Baseline</span>
+          <a id="pane-left-link" href="#" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+        </div>
+        <iframe id="pane-left" title="Baseline Demo"></iframe>
+      </div>
+      <div class="pane">
+        <div class="pane-bar magic">
+          <span>With Graphic Magic Skills</span>
+          <a id="pane-right-link" href="#" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+        </div>
+        <iframe id="pane-right" title="Graphic Magic Demo"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PAIRS = {
+      astra: {
+        title: 'Astra 6.3 (Codex) — Baseline vs. Graphic Magic',
+        left: './demos/astra63-baseline/',
+        right: './demos/astra63-magic/',
+      },
+      gemini: {
+        title: 'Gemini 4 — Baseline vs. Graphic Magic',
+        left: './demos/gemini4-baseline/',
+        right: './demos/gemini4-magic/',
+      },
+    };
+    const modal = document.getElementById('split-modal');
+    const leftFrame = document.getElementById('pane-left');
+    const rightFrame = document.getElementById('pane-right');
+    const leftLink = document.getElementById('pane-left-link');
+    const rightLink = document.getElementById('pane-right-link');
+    const modalTitle = document.getElementById('modal-title');
+
+    document.querySelectorAll('[data-split]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pair = PAIRS[btn.dataset.split];
+        modalTitle.textContent = pair.title;
+        leftFrame.src = pair.left;
+        rightFrame.src = pair.right;
+        leftLink.href = pair.left;
+        rightLink.href = pair.right;
+        modal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+
+    function closeModal() {
+      modal.classList.remove('is-open');
+      leftFrame.src = 'about:blank';
+      rightFrame.src = 'about:blank';
+      document.body.style.overflow = '';
+    }
+    document.getElementById('close-modal').addEventListener('click', closeModal);
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal(); });
+
+    const copyBtn = document.getElementById('copy-cmd');
+    const copyLabel = document.getElementById('copy-label');
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('npx skills add AliNajafpour/graphic-magic-skills');
+        copyLabel.textContent = 'COPIED';
+        setTimeout(() => { copyLabel.textContent = 'COPY'; }, 1600);
+      } catch {}
+    });
+  </script>
+</body>
+</html>

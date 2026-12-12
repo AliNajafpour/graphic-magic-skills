@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aphelion · Interstellar Flight</title>
+<link rel="stylesheet" href="flight.css">
+</head>
+<body>
+<main id="flight">
+  <div id="space" aria-hidden="true">
+    <img id="sky" src="expanse.webp" alt="">
+    <img id="planet" src="limb.webp" alt="">
+    <canvas id="stars"></canvas>
+    <canvas id="ship"></canvas>
+    <canvas id="plasma"></canvas>
+    <div id="shade"></div>
+  </div>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 52 46" fill="currentColor" aria-hidden="true">
+        <path d="M26 0 51 44 31 34 26 24 36 30 26 12 9 42 1 46Z"/>
+        <path d="M25.8 20 30 28 20 39 13 43Z" fill="#edfcff"/>
+      </svg>
+      <div>
+        <h1>APHELION</h1>
+        <div id="state" role="status">Sublight cruise</div>
+      </div>
+    </div>
+    <div class="tools">
+      <div class="views" role="group" aria-label="Camera">
+        <button id="chase" aria-pressed="true" title="Chase view (C)">
+          <svg viewBox="0 0 24 24"><path d="M3 19 12 4 21 19 12 15Z M12 11V15"/></svg>Chase
+        </button>
+        <button id="cockpit" aria-pressed="false" title="Cockpit view (C)">
+          <svg viewBox="0 0 24 24"><path d="M2 14a10 10 0 0 1 20 0l-2 4H4z M4 10l5 8M20 10l-5 8M8 13h8"/></svg>Cockpit
+        </button>
+      </div>
+      <button id="audio" aria-label="Engine sound" aria-pressed="false" title="Engine sound (M)">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 9q3 3 0 6M19 6q6 6 0 12"/></svg>
+      </button>
+      <button id="full" aria-label="Fullscreen" title="Fullscreen (F)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path class="off" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/><path class="on" d="M10 4v6H4m10-6v6h6m0 4h-6v6m-4 0v-6H4"/></svg>
+      </button>
+    </div>
+  </header>
+  <div id="heading" aria-hidden="true"><div id="scale"></div></div>
+  <svg id="sight" viewBox="0 0 100 60" aria-hidden="true">
+    <path d="M39 14a19 19 0 0 0 0 32M61 14a19 19 0 0 1 0 32M10 30h25m30 0h25M50 6v9m0 30v9"/>
+    <circle cx="50" cy="30" r="2" fill="currentColor"/>
+  </svg>
+  <footer>
+    <section class="gauge">
+      <h2><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6M5 10l1 .5m6-6v2m6 5 1-.5"/><circle cx="12" cy="14" r="1.5"/></svg>Velocity</h2>
+      <div class="reading"><span id="velocity">0.10</span> <i>c</i></div>
+      <div class="meter" id="speedBar"></div>
+    </section>
+    <section id="drive">
+      <div class="panel">
+        <div class="throttle">
+          <h2><svg viewBox="0 0 28 18"><path d="m2 16 7-14m1 14 7-14m1 14 7-14" stroke-width="4" stroke-linecap="butt"/></svg>Warp Drive</h2>
+          <div class="track">
+            <div class="rail"></div>
+            <input id="lever" type="range" min="0" max="2" step="1" value="0" aria-label="Warp drive" aria-valuetext="0.1c">
+          </div>
+          <div class="labels">
+            <button aria-pressed="true">0.1c</button>
+            <button aria-pressed="false">0.8c</button>
+            <button aria-pressed="false">1.0c</button>
+          </div>
+        </div>
+        <button id="jump" title="Jump to light speed or return to cruise (Space)">
+          <svg viewBox="0 0 30 24"><path d="m3 4 7 8-7 8m9-16 7 8-7 8m9-16 7 8-7 8" stroke-width="3"/></svg><span>Jump</span>
+        </button>
+      </div>
+    </section>
+    <section class="gauge lorentz">
+      <h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Lorentz factor</h2>
+      <div class="reading"><span id="gamma">1.005</span> <i>γ</i></div>
+      <div class="meter" id="gammaBar"></div>
+    </section>
+  </footer>
+</main>
+<script src="ship.js"></script>
+<script src="flight.js"></script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ISV MERIDIAN | Relativistic Flight Telemetry</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell" data-view="chase" data-regime="cruise">
+    <!-- Main Interactive 3D Viewport -->
+    <main class="viewport-stage" aria-label="Interactive 3D spacecraft viewport">
+      <canvas id="gl-canvas" aria-label="3D view of interstellar spacecraft ISV Meridian accelerating toward light speed"></canvas>
+
+      <!-- Cockpit Diegetic Reticle (visible only in Cockpit View) -->
+      <div class="cockpit-reticle" aria-hidden="true">
+        <svg viewBox="0 0 240 240" width="240" height="240" class="reticle-svg">
+          <circle cx="120" cy="120" r="54" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="14 20" opacity="0.45"/>
+          <line x1="52" y1="120" x2="88" y2="120" stroke="currentColor" stroke-width="1.25" opacity="0.72"/>
+          <line x1="152" y1="120" x2="188" y2="120" stroke="currentColor" stroke-width="1.25" opacity="0.72"/>
+          <line x1="120" y1="74" x2="120" y2="92" stroke="currentColor" stroke-width="1.25" opacity="0.65"/>
+          <line x1="120" y1="148" x2="120" y2="166" stroke="currentColor" stroke-width="1.25" opacity="0.65"/>
+          <circle cx="120" cy="120" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M 86 102 L 94 102 M 146 102 L 154 102 M 86 138 L 94 138 M 146 138 L 154 138" stroke="currentColor" stroke-width="1" opacity="0.45"/>
+        </svg>
+        <div class="reticle-apex-label">VELOCITY VECTOR</div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="loading-overlay" class="state-overlay" role="status" aria-live="polite">
+        <div class="state-card">
+          <div class="state-kicker">PROPULSION TELEMETRY</div>
+          <p class="state-title">Initializing WebGL2 flight renderer</p>
+          <p class="state-desc">Compiling relativistic starfield, PBR hull shaders, and HDR bloom pipeline.</p>
+        </div>
+      </div>
+
+      <!-- Error / WebGL Fallback State -->
+      <div id="error-overlay" class="state-overlay is-hidden" role="alert">
+        <div class="state-card state-card-error">
+          <div class="state-kicker">RENDERER UNAVAILABLE</div>
+          <p class="state-title" id="error-title">WebGL2 context could not be initialized</p>
+          <p class="state-desc" id="error-message">Enable hardware acceleration or open this page in a modern browser supporting WebGL2.</p>
+          <button type="button" id="retry-init-btn" class="hud-btn hud-btn-primary">Retry Initialization</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Minimal Perimeter Flight Telemetry HUD -->
+    <div class="hud-layer" id="hud-layer">
+      <!-- Top Bar: Craft Identity & View / Utility Controls -->
+      <header class="hud-topbar">
+        <div class="craft-ident">
+          <h1 class="craft-name">ISV MERIDIAN</h1>
+          <div class="craft-meta">
+            <span class="regime-indicator" id="regime-label">SUBLIGHT CRUISE</span>
+            <span class="meta-divider" aria-hidden="true">/</span>
+            <span class="camera-hint" id="camera-hint">DRAG TO ORBIT</span>
+          </div>
+        </div>
+
+        <nav class="hud-actions" aria-label="Flight view and simulation controls">
+          <div class="segmented-control" role="group" aria-label="Camera perspective">
+            <button type="button" id="view-chase-btn" class="seg-btn is-active" aria-pressed="true" title="External Chase View (V)">
+              Chase View
+            </button>
+            <button type="button" id="view-cockpit-btn" class="seg-btn" aria-pressed="false" title="Cockpit Flight Deck View (V)">
+              Cockpit
+            </button>
+          </div>
+
+          <button type="button" id="audio-toggle-btn" class="hud-btn" aria-pressed="false" title="Toggle procedural drive audio (M)">
+            Audio: Off
+          </button>
+
+          <button type="button" id="pause-toggle-btn" class="hud-btn" aria-pressed="false" title="Pause or resume motion (P)">
+            Pause
+          </button>
+
+          <button type="button" id="hud-toggle-btn" class="hud-btn" aria-pressed="false" title="Hide or show telemetry HUD (H)">
+            Clean View
+          </button>
+        </nav>
+      </header>
+
+      <!-- Bottom Perimeter: Left Telemetry Readout + Right Warp Drive Throttle Console -->
+      <footer class="hud-bottom">
+        <!-- Relativistic Flight Telemetry Readout -->
+        <section class="telemetry-panel" aria-label="Relativistic flight telemetry">
+          <div class="telemetry-primary">
+            <div class="metric-block metric-velocity">
+              <span class="metric-label">VELOCITY</span>
+              <div class="metric-value-row">
+                <output id="readout-beta" class="metric-value-lg">0.1000</output>
+                <span class="metric-unit-lg">c</span>
+              </div>
+              <span id="readout-kms" class="metric-sub">29,979 km/s</span>
+            </div>
+
+            <div class="metric-block metric-lorentz">
+              <span class="metric-label">LORENTZ FACTOR</span>
+              <div class="metric-value-row">
+                <span class="metric-symbol" aria-hidden="true">&gamma;</span>
+                <output id="readout-gamma" class="metric-value-lg">1.005</output>
+              </div>
+              <span id="readout-dilation" class="metric-sub">Clock rate 99.50%</span>
+            </div>
+          </div>
+
+          <div class="telemetry-secondary">
+            <div class="mini-metric">
+              <span class="mini-label">FWD DOPPLER</span>
+              <output id="readout-doppler" class="mini-value">1.106x</output>
+            </div>
+            <div class="mini-metric">
+              <span class="mini-label">OPTICAL FOV</span>
+              <output id="readout-fov" class="mini-value">49.2&deg;</output>
+            </div>
+            <div class="mini-metric">
+              <span class="mini-label">DRIVE OUTPUT</span>
+              <output id="readout-drive" class="mini-value">18%</output>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive Warp Drive Throttle & Jump Control -->
+        <section class="warp-console" aria-label="Warp drive throttle and light speed jump control">
+          <div class="warp-header">
+            <label for="throttle-slider" class="console-title">WARP DRIVE THROTTLE</label>
+            <span id="target-readout" class="target-readout">TARGET 0.10c</span>
+          </div>
+
+          <div class="slider-track-wrap">
+            <input
+              type="range"
+              id="throttle-slider"
+              class="throttle-slider"
+              min="0.05"
+              max="1.00"
+              step="0.005"
+              value="0.10"
+              aria-label="Warp drive target velocity as fraction of light speed"
+            >
+            <div class="slider-ticks" aria-hidden="true">
+              <span>0.1c</span>
+              <span>0.5c</span>
+              <span>0.8c</span>
+              <span>1.0c</span>
+            </div>
+          </div>
+
+          <div class="warp-controls-row">
+            <div class="detent-group" role="group" aria-label="Velocity presets">
+              <button type="button" class="detent-btn is-active" data-preset="0.10" aria-pressed="true">0.1c</button>
+              <button type="button" class="detent-btn" data-preset="0.50" aria-pressed="false">0.5c</button>
+              <button type="button" class="detent-btn" data-preset="0.80" aria-pressed="false">0.8c</button>
+              <button type="button" class="detent-btn" data-preset="1.00" aria-pressed="false">1.0c</button>
+            </div>
+
+            <button type="button" id="jump-btn" class="jump-btn" aria-pressed="false">
+              Engage Light Speed
+            </button>
+          </div>
+        </section>
+      </footer>
+    </div>
+
+    <!-- Restore HUD Button (shown only when user toggles Clean View) -->
+    <button type="button" id="restore-hud-btn" class="restore-hud-btn is-hidden" aria-label="Show telemetry HUD">
+      Show HUD (H)
+    </button>
+  </div>
+
+  <!-- Self-contained classic scripts for direct file:// and HTTP compatibility -->
+  <script defer src="./src/math.js"></script>
+  <script defer src="./src/textures.js"></script>
+  <script defer src="./src/starship.js"></script>
+  <script defer src="./src/shaders.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/main.js"></script>
+</body>
+</html>

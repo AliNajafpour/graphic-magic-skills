@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ISV MERIDIAN-07 — Relativistic Light-Speed Drive</title>
+    <!-- Inline SVG favicon: zero 404 responses -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050911'/%3E%3Cpath d='M16 4 L26 24 L16 19 L6 24 Z' fill='none' stroke='%237CE0F4' stroke-width='2'/%3E%3Ccircle cx='16' cy='15' r='2' fill='%23E2B45A'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" href="./assets/meridian_starship.glb" as="fetch" crossorigin />
+    <script type="module" crossorigin src="./assets/index-B3Q6TrtG.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-B-KXcNSl.css">
+  </head>
+  <body>
+    <canvas id="viewport-canvas" aria-label="Interactive 3D interstellar spacecraft flight viewport"></canvas>
+
+    <!-- Bespoke Open SVG Collimated Avionics HUD (zero 4-corner dark glass cards) -->
+    <div id="hud-root" data-camera-mode="chase" data-regime="sub">
+      <header class="hud-top">
+        <div class="vessel-identity">
+          <div class="vessel-title-row">
+            <span class="vessel-pip" aria-hidden="true"></span>
+            <h1 class="vessel-name">ISV MERIDIAN-07</h1>
+          </div>
+          <div class="vessel-sub" id="hud-regime-label">SUBLIGHT CRUISE</div>
+        </div>
+
+        <nav class="hud-view-controls" aria-label="Camera and audio controls">
+          <div class="segmented-track" role="group" aria-label="Camera View">
+            <button id="btn-view-chase" class="hud-btn is-active" type="button" aria-pressed="true">
+              CHASE
+            </button>
+            <button id="btn-view-cockpit" class="hud-btn" type="button" aria-pressed="false">
+              COCKPIT
+            </button>
+          </div>
+          <button id="btn-audio" class="hud-btn hud-btn-audio is-muted" type="button" aria-pressed="false">
+            AUDIO OFF
+          </button>
+        </nav>
+      </header>
+
+      <!-- Center Collimated Optical Reticle -->
+      <div class="hud-reticle-layer" aria-hidden="true">
+        <svg id="hud-reticle" viewBox="-120 -120 240 240" fill="none">
+          <!-- 240-deg graduated velocity ring -->
+          <path
+            d="M -85 49 A 98 98 0 1 1 85 49"
+            pathLength="1"
+            stroke="rgba(186, 214, 232, 0.16)"
+            stroke-width="1"
+          />
+          <path
+            id="hud-dial-arc"
+            d="M -85 49 A 98 98 0 1 1 85 49"
+            pathLength="1"
+            stroke="#7CE0F4"
+            stroke-width="1.6"
+            stroke-dasharray="1"
+            stroke-dashoffset="0.94"
+            stroke-linecap="round"
+          />
+          <g id="hud-dial-ticks" stroke="rgba(186, 214, 232, 0.45)"></g>
+
+          <!-- Relativistic Aberration Velocity Brackets -->
+          <g id="hud-bracket-l" stroke="rgba(230, 237, 243, 0.72)" stroke-width="1">
+            <path d="M -32 -14 L -40 -14 L -40 14 L -32 14" />
+            <line x1="-45" y1="0" x2="-40" y2="0" />
+          </g>
+          <g id="hud-bracket-r" stroke="rgba(230, 237, 243, 0.72)" stroke-width="1">
+            <path d="M 32 -14 L 40 -14 L 40 14 L 32 14" />
+            <line x1="40" y1="0" x2="45" y2="0" />
+          </g>
+
+          <!-- Collimated center optical pip -->
+          <circle cx="0" cy="0" r="1.6" fill="#E6EDF3" opacity="0.85" />
+          <line x1="-10" y1="0" x2="-5" y2="0" stroke="rgba(124, 224, 244, 0.55)" stroke-width="0.8" />
+          <line x1="5" y1="0" x2="10" y2="0" stroke="rgba(124, 224, 244, 0.55)" stroke-width="0.8" />
+        </svg>
+      </div>
+
+      <!-- Bottom Open Hairline Telemetry & Warp Drive Throttle Rail -->
+      <footer class="hud-bottom" id="hud-bottom-rail">
+        <div class="telemetry-strip" data-yieldable="true">
+          <div class="metric-col">
+            <span class="metric-label">VELOCITY</span>
+            <span class="metric-value metric-hero" id="hud-vel-value">0.100 c</span>
+          </div>
+          <div class="metric-col">
+            <span class="metric-label">LORENTZ γ</span>
+            <span class="metric-value" id="hud-lorentz-value">1.005</span>
+          </div>
+          <div class="metric-col metric-secondary">
+            <span class="metric-label">DOPPLER</span>
+            <span class="metric-value" id="hud-doppler-value">1.11×</span>
+          </div>
+          <div class="metric-col metric-secondary">
+            <span class="metric-label">OPTIC FOV</span>
+            <span class="metric-value" id="hud-fov-value">50°</span>
+          </div>
+        </div>
+
+        <div class="throttle-assembly">
+          <div class="throttle-detents" role="group" aria-label="Warp velocity detents">
+            <button class="detent-btn is-active" type="button" data-detent="0.1">0.1c SUBLIGHT</button>
+            <button class="detent-btn" type="button" data-detent="0.8">0.8c RELATIVISTIC</button>
+            <button class="detent-btn" type="button" data-detent="1.0">1.0c LIGHT SPEED</button>
+          </div>
+          <div class="slider-track-wrap">
+            <div class="slider-track-bg"></div>
+            <div class="slider-track-fill" id="warp-slider-fill"></div>
+            <input
+              id="warp-slider"
+              type="range"
+              min="0.1"
+              max="1.0"
+              step="0.002"
+              value="0.1"
+              aria-label="Warp Drive Throttle Velocity"
+            />
+          </div>
+        </div>
+
+        <div class="action-cluster">
+          <button id="btn-jump" class="jump-trigger" type="button">ENGAGE LIGHT SPEED</button>
+          <span class="orbit-hint">DRAG ORBIT · C VIEW · SPACE JUMP</span>
+        </div>
+      </footer>
+    </div>
+
+  </body>
+</html>
