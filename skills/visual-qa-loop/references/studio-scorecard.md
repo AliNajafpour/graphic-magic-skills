@@ -1,4 +1,4 @@
-# 10-Point Art Director Studio Scorecard (v2.0)
+# 10-Point Art Director Studio Scorecard (v2.1)
 
 > **Core Philosophy:** Zero console errors is the **floor**, never the finish line. A build with 0 errors can still look like a 6.5/10 procedural demo. Every visual build MUST be scored brutally against all 10 axes below before completion.
 
@@ -18,7 +18,8 @@
   6. Bloom white-out blowing away hero silhouette detail at peak/climax state.
   7. HTML HUD panels overlapping or occluding 3D cockpit instruments / hero focal points.
   8. Cookie-cutter 4-corner translucent dark glass HUD cards with generic telemetry badges.
-  9. Any runtime console error, page error, WebGL warning/deprecation (`PCFSoftShadowMap`, shader error), HTTP 4xx/5xx (including `/favicon.ico`), or blank canvas.
+  9. Any runtime console error, page error, WebGL warning/deprecation (`PCFSoftShadowMap`, shader error), HTTP 4xx/5xx (including `/favicon.ico`), blank canvas, or **center-viewport `NaN`/bloom blackout** (`hasCenterBlackout: true` — solid black 3D viewport behind an active HUD).
+  10. Foreground depth-leak ghosting in screen-space lensing/radial-blur (phantom duplicate wings or canopy arches floating in space) OR sustained fill-rate slideshow (`< 20 FPS` on live continuous rAF).
 
 ---
 

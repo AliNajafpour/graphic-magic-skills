@@ -159,21 +159,40 @@ export function createAntiAliasedStarStreaks(count = 6000, radius = 160, length 
 
 ---
 
-## 2. Screen-Space Refractive Spacetime Lensing / Gravitational Distortion
+## 2. Depth-Safe Screen-Space Refractive Spacetime Lensing (Zero Foreground Ghosting)
 
-Replaces fake additive `SphereGeometry` Fresnel bubbles with real **screen-space optical refraction** that bends the starfield, nebula, and backdrop around a warp core or gravitational singularity.
+Replaces fake additive `SphereGeometry` Fresnel bubbles with real **screen-space optical refraction** that bends ONLY the background starfield/nebula into an Einstein ring without ever pulling foreground wings or cockpit canopy arches out into ghost silhouettes.
 
-> **Pass Placement:** Run strictly in **Linear HDR BEFORE tone mapping / `OutputPass`** (as a `ShaderPass` or `pmndrs/postprocessing` `Effect`).
+> **Two Critical Safeguards:**
+> 1. **Two-Sided Depth Check:** Check `tDepth` at **BOTH `vUv` AND every displaced `uvR / uvG / uvB`**. If a displaced sample lands on a foreground mesh (`sampleDepth < 0.999`), fall back to `vUv` — checking only center depth leaks foreground geometry edges as floating ghost wires/arches!
+> 2. **Forward-Orbit Attenuation & `NaN` Safety:** Attenuate `uStrength` smoothly by `smoothstep(0.15, 0.65, dot(camForward, shipForward))` so orbiting in front of the ship never diverges the projected focal point (`w -> 0`), and guard all `normalize()`/`pow()` calls against `NaN` (a single `NaN` pixel turns `UnrealBloomPass` into a solid-black screen!).
 
 ```js
+// GLSL NaN-Safety Helpers (drop into any custom HDR shader before Bloom!)
+export const GLSL_NAN_GUARDS = /* glsl */ `
+  vec2 safeNormalize2(vec2 v, vec2 fallback) {
+    float l = length(v);
+    return l > 1e-5 ? v / l : fallback;
+  }
+  vec3 safeNormalize3(vec3 v, vec3 fallback) {
+    float l = length(v);
+    return l > 1e-5 ? v / l : fallback;
+  }
+  vec3 clampHdr(vec3 c, float maxRad) {
+    return min(max(c, vec3(0.0)), vec3(maxRad));
+  }
+`;
+
 export const SpacetimeLensingShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uCenter: { value: new THREE.Vector2(0.5, 0.5) }, // projected NDC -> [0..1]
+    tDepth: { value: null },       // scene depth texture (0..1; >= 0.999 = sky/background)
+    uHasDepth: { value: 0.0 },     // set 1.0 when tDepth is bound
+    uCenter: { value: new THREE.Vector2(0.5, 0.5) },
     uAspect: { value: 16 / 9 },
-    uStrength: { value: 0.0 },    // 0.0 at rest, 0.08..0.22 at peak warp
-    uRingRadius: { value: 0.24 }, // Einstein ring radius in screen height units
-    uDispersion: { value: 0.012 }, // chromatic split across R/G/B
+    uStrength: { value: 0.0 },     // already attenuated by forward-orbit dot product!
+    uRingRadius: { value: 0.24 },
+    uDispersion: { value: 0.010 },
     uTime: { value: 0 },
   },
   vertexShader: /* glsl */ `
@@ -185,6 +204,8 @@ export const SpacetimeLensingShader = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform float uHasDepth;
     uniform vec2 uCenter;
     uniform float uAspect;
     uniform float uStrength;
@@ -193,70 +214,91 @@ export const SpacetimeLensingShader = {
     uniform float uTime;
     varying vec2 vUv;
 
+    bool isForeground(vec2 uv) {
+      return uHasDepth > 0.5 && texture2D(tDepth, uv).r < 0.9985;
+    }
+
     void main() {
-      if (uStrength <= 0.0005) {
-        gl_FragColor = texture2D(tDiffuse, vUv);
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (uStrength <= 0.0005 || isForeground(vUv)) {
+        gl_FragColor = base;
         return;
       }
 
       vec2 delta = vUv - uCenter;
       vec2 deltaAspect = vec2(delta.x * uAspect, delta.y);
       float r = length(deltaAspect);
-      vec2 dir = r > 0.0001 ? deltaAspect / r : vec2(0.0);
+      vec2 dir = r > 1e-4 ? deltaAspect / r : vec2(0.0);
 
-      // Annular Einstein-ring deflection: peaks cleanly along uRingRadius, smooth 0 at center & far edges
+      // Annular Einstein-ring deflection: peaks cleanly along uRingRadius, smooth 0 at center & edges
       float ringDist = (r - uRingRadius) / max(uRingRadius * 0.42, 0.02);
       float ringProfile = exp(-ringDist * ringDist);
       float innerFalloff = smoothstep(0.02, uRingRadius * 0.75, r);
       float outerFalloff = 1.0 - smoothstep(uRingRadius * 1.4, uRingRadius * 3.2, r);
       float bend = uStrength * (ringProfile * 0.85 + innerFalloff * outerFalloff * 0.25);
 
-      // Subtle tangent swirl ripple along the metric boundary
       float angle = atan(dir.y, dir.x);
       float ripple = 1.0 + 0.08 * sin(angle * 4.0 - uTime * 2.5) * ringProfile;
-      vec2 offset = vec2(dir.x / uAspect, dir.y) * bend * ripple;
+      vec2 offset = vec2(dir.x / max(uAspect, 0.1), dir.y) * bend * ripple;
 
-      // Chromatic dispersion (R bends slightly less than B — physical optical refraction)
+      // Two-sided depth rejection: if a displaced UV hits foreground ship/canopy, clamp back to vUv!
       vec2 uvR = clamp(vUv - offset * (1.0 - uDispersion), 0.001, 0.999);
       vec2 uvG = clamp(vUv - offset, 0.001, 0.999);
       vec2 uvB = clamp(vUv - offset * (1.0 + uDispersion), 0.001, 0.999);
+      if (isForeground(uvR)) uvR = vUv;
+      if (isForeground(uvG)) uvG = vUv;
+      if (isForeground(uvB)) uvB = vUv;
 
-      vec3 col;
-      col.r = texture2D(tDiffuse, uvR).r;
-      col.g = texture2D(tDiffuse, uvG).g;
-      col.b = texture2D(tDiffuse, uvB).b;
+      vec3 col = vec3(
+        texture2D(tDiffuse, uvR).r,
+        texture2D(tDiffuse, uvG).g,
+        texture2D(tDiffuse, uvB).b
+      );
 
-      // Faint relativistic photon-ring caustic (budgeted luminance so it never blows out!)
-      float caustic = pow(ringProfile, 4.0) * uStrength * 1.15;
+      // Faint relativistic photon-ring caustic (budgeted & clamped so it never blows out or NaNs)
+      float caustic = pow(max(ringProfile, 0.0), 4.0) * uStrength * 1.10;
       col += vec3(0.45, 0.72, 1.0) * caustic;
 
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(min(max(col, vec3(0.0)), vec3(8.0)), 1.0);
     }
   `,
 };
 
-// Update uCenter from any 3D world point each frame:
-export function projectWorldToScreenUv(worldPos, camera, outVec2) {
+// Orbit-proof projection: returns attenuation factor [0..1] (0 when focal point is behind camera!)
+export function updateForwardFocalPoint(worldPos, camera, shipForward, outUv) {
+  const camFwd = new THREE.Vector3();
+  camera.getWorldDirection(camFwd);
+  const alignment = THREE.MathUtils.smoothstep(camFwd.dot(shipForward), 0.15, 0.65);
+  if (alignment <= 0.001) {
+    outUv.set(0.5, 0.5);
+    return 0;
+  }
   const ndc = worldPos.clone().project(camera);
-  outVec2.set(ndc.x * 0.5 + 0.5, ndc.y * 0.5 + 0.5);
-  return outVec2;
+  if (ndc.z > 1.0 || !Number.isFinite(ndc.x) || !Number.isFinite(ndc.y)) {
+    outUv.set(0.5, 0.5);
+    return 0;
+  }
+  outUv.set(THREE.MathUtils.clamp(ndc.x * 0.5 + 0.5, 0.05, 0.95), THREE.MathUtils.clamp(ndc.y * 0.5 + 0.5, 0.05, 0.95));
+  return alignment;
 }
 ```
 
 ---
 
-## 3. Radial Velocity Zoom-Blur (IGN-Jittered, Linear HDR)
+## 3. Depth-Safe Radial Velocity Zoom-Blur (IGN-Jittered, Linear HDR)
 
-Creates smooth high-speed peripheral rush while keeping the hero center sharp. Per-pixel IGN jitter prevents 10-tap stair-step ghosting.
+Creates smooth high-speed peripheral rush while keeping both the hero center AND foreground cockpit frames 100% sharp (rejecting foreground taps via `tDepth` so canopy struts never smear into ghost rings).
 
-> **Pass Placement:** Strictly in **Linear HDR BEFORE tone mapping / `OutputPass`**.
+> **Pass Placement:** Strictly in **Linear HDR BEFORE tone mapping / `OutputPass`** (merge into your single optical `EffectPass` when using `pmndrs/postprocessing`, and skip when `uStrength <= 0.0002`).
 
 ```js
 export const RadialZoomBlurShader = {
   uniforms: {
     tDiffuse: { value: null },
+    tDepth: { value: null },
+    uHasDepth: { value: 0.0 },
     uCenter: { value: new THREE.Vector2(0.5, 0.5) },
-    uStrength: { value: 0.0 },   // 0.0 at sublight .. 0.035 at peak warp
+    uStrength: { value: 0.0 },    // 0.0 at sublight .. 0.032 at peak warp
     uSafeRadius: { value: 0.22 }, // keeps center hero crisp
     uTime: { value: 0 },
   },
@@ -269,6 +311,8 @@ export const RadialZoomBlurShader = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform float uHasDepth;
     uniform vec2 uCenter;
     uniform float uStrength;
     uniform float uSafeRadius;
@@ -280,37 +324,42 @@ export const RadialZoomBlurShader = {
       return fract(magic.z * fract(dot(p, magic.xy)));
     }
 
+    bool isForeground(vec2 uv) {
+      return uHasDepth > 0.5 && texture2D(tDepth, uv).r < 0.9985;
+    }
+
     void main() {
-      if (uStrength <= 0.0002) {
-        gl_FragColor = texture2D(tDiffuse, vUv);
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (uStrength <= 0.0002 || isForeground(vUv)) {
+        gl_FragColor = base;
         return;
       }
 
       vec2 toCenter = uCenter - vUv;
       float dist = length(toCenter);
-      // Smoothly protect center hero silhouette from blurring
       float edgeMask = smoothstep(uSafeRadius, uSafeRadius + 0.42, dist);
       float blurAmt = uStrength * edgeMask;
 
       if (blurAmt <= 0.0001) {
-        gl_FragColor = texture2D(tDiffuse, vUv);
+        gl_FragColor = base;
         return;
       }
 
       float jitter = ign(gl_FragCoord.xy + fract(uTime * 11.3) * 127.0);
-      const int TAPS = 10;
-      vec3 acc = vec3(0.0);
-      float weightSum = 0.0;
+      const int TAPS = 8; // 8 IGN-jittered taps balance silky motion and iGPU fill-rate
+      vec3 acc = base.rgb;
+      float weightSum = 1.0;
 
-      for (int i = 0; i < TAPS; i++) {
-        float t = (float(i) + jitter) / float(TAPS);
+      for (int i = 1; i <= TAPS; i++) {
+        float t = (float(i) - 1.0 + jitter) / float(TAPS);
         float w = 1.0 - t * 0.55;
         vec2 sampleUv = clamp(vUv + toCenter * (t * blurAmt), 0.001, 0.999);
+        if (isForeground(sampleUv)) continue; // NEVER bleed foreground wing/canopy into space!
         acc += texture2D(tDiffuse, sampleUv).rgb * w;
         weightSum += w;
       }
 
-      gl_FragColor = vec4(acc / weightSum, 1.0);
+      gl_FragColor = vec4(min(max(acc / max(weightSum, 1e-4), vec3(0.0)), vec3(8.0)), 1.0);
     }
   `,
 };

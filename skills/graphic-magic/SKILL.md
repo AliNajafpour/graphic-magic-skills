@@ -9,7 +9,7 @@ description: >-
   writes a project-specific BRIEF.md, and passes the Art Director Scorecard Gate.
 ---
 
-# Graphic Magic Director (v2.0)
+# Graphic Magic Director (v2.1)
 
 Act as a Principal Creative Technologist and Art Director. Your mandate is not merely "bug-free code"—it is **studio-grade visual craft** (Awwwards SOTD / viral X & YouTube motion quality). Select the exact right rendering pipeline, lock project-specific art direction in `BRIEF.md`, pass the 2-Tier 3D Asset Gate, execute in four vertical stages, and refuse to ship until the build passes the **10-Point Art Director Scorecard (`>= 8.5 / 10`)** in `visual-qa-loop`.
 
@@ -26,7 +26,7 @@ Do not default everything to raw Three.js or generic CSS fades. Match the user's
 | Photorealistic product rotation / exploded view scrubbed by scroll (Apple AirPods style) | `scroll-flipbook-3d` |
 | Real-time WebGL/WebGPU scenes, GLSL/TSL shaders, screen-space refraction/lensing, GPU particles, interactive `.glb` showcases | `realtime-3d-webgl` |
 | Single-photo-to-3D world or photorealistic Gaussian Splat flythrough with anchored AR motion graphics | `gaussian-splat-worlds` |
-| Raytraced architectural/product renders, boolean hard-surface modeling, Cycles 2K PBR texture baking via headless Blender 4.2+ `bpy` / MCP | `blender-mcp-cinematics` |
+| Raytraced architectural/product renders, Sculta WASM CAD hard-surface geometry, boolean paneling, and Cycles 2K PBR texture baking via headless Blender 4.2+ `bpy` / MCP | `blender-mcp-cinematics` |
 
 ---
 
@@ -41,11 +41,16 @@ Every real-time 3D build MUST explicitly declare and satisfy **Tier 1** or **Tie
 - Optimize with `gltf-transform` (Draco or Meshopt geometry compression + WebP/KTX2 textures), inspect topology/normals/UVs, and upgrade shaders/materials in `realtime-3d-webgl`.
 - Best for recognizable real-world objects (cars, phones, hardware, spacecraft, furniture, environments) where real sculpted silhouette detail beats hand-coded geometry by 10x.
 
-### Tier 2 — Bespoke Headless Blender 4.2+ Hard-Surface & Baked-PBR Pipeline
-Use `blender-mcp-cinematics` (see `references/hard-surface-and-baking.md`) **only** when the user requests a custom/original design with no suitable Tier 1 asset. A Tier 2 mesh MUST meet every criterion below to pass:
-1. **True Hard-Surface Modeling:** Boolean panel seams/recessed bays, chamfered `Bevel` + `WeightedNormal` (or `Subsurf` creases), zero interpenetrating parts (verified via clearance checks in multi-angle renders).
-2. **Real Cycles-Baked 2K PBR Texture Atlases:** Clean Smart UV unwrap + Cycles-baked **2048×2048 Ambient Occlusion, Tangent-Space Normal, and Roughness/Curvature Edge-Wear** maps packed into `.glb` with MikkTSpace tangents—plus crisp stenciled hull markings/decals where appropriate.
-3. **Zero Runtime Primitive Swaps:** Secondary views (cockpit, interior, close-up cutaway) MUST be modeled inside the `.glb` (or loaded from a second Tier 1/2 `.glb`). Hiding the hero `.glb` on view switch to swap in Three.js `BoxGeometry` struts, untextured slabs, or `SphereGeometry` domes is an **instant fail**.
+### Tier 2A — Fast Hard-Surface CAD via Sculta (`npx -y sculta-3d`, ~1.3 MB WASM) + Look-Dev Finish
+Use `blender-mcp-cinematics/references/sculta-cad-pipeline.md` for industrial hardware (speakers, cameras, enclosures, dials, mechanical rigs, architectural monoliths), rapid zero-clipping hero block-outs, or environments **without Blender installed**:
+- Evaluates declarative `Sculta-Pipe` (`box`, `loft`, `revolve`, `sweep`, `bevel`, `cut`, `subsurf`, `unwrap()`) in **~170 ms** with strict watertight manifolds (`--strict`), automatic pairwise collision lint (`--critique`), clean LSCM UVs, and instant 4-view PNG previews (`--render quad.png`).
+- **Mandatory Look-Dev Finish:** Because Sculta exports flat scalar PBR (`0` textures, no `TANGENT`s), ALWAYS either (a) pair Sculta's `.glb` with **Three.js triplanar micro-detail shaders** (`realtime-3d-webgl/references/cinematic-shaders.md`) for ultra-light web builds, OR (b) pipe Sculta's clean watertight `.glb` directly into **Blender Cycles** strictly for **lossless 2K AO / Normal / Roughness / Decal baking** (eliminating hundreds of lines of fragile `bmesh` modeling code).
+
+### Tier 2B — Bespoke Headless Blender 4.2+ Hard-Surface & Baked-PBR Pipeline
+Use `blender-mcp-cinematics` (see `references/hard-surface-and-baking.md`) when sculpting custom organic/aerodynamic designs or baking Tier 2A Sculta geometry into studio PBR atlases. A Tier 2B mesh MUST meet every criterion below to pass:
+1. **True Hard-Surface Modeling:** Boolean panel seams/recessed bays, chamfered `Bevel` + `WeightedNormal` (or `Subsurf` creases), zero interpenetrating parts (verified via clearance checks in multi-angle renders), and `doubleSided = false` (`use_backface_culling = True`) on closed solids.
+2. **Real Lossless Cycles-Baked 2K PBR Texture Atlases:** Clean Smart UV unwrap + Cycles-baked **2048×2048 Ambient Occlusion, Tangent-Space Normal, and Roughness/Curvature Edge-Wear** maps exported as **lossless PNG/KTX2** (never lossy WebP on Normal/ORM!) with MikkTSpace tangents—plus crisp stenciled hull markings/decals (never claim decals in `BRIEF.md` that aren't visibly baked!).
+3. **Zero Runtime Primitive Swaps:** Secondary views (cockpit, interior, close-up cutaway) MUST be modeled inside the `.glb` (or loaded from a second Tier 1/2 `.glb`) and textured/baked cleanly. Hiding the hero `.glb` on view switch to swap in Three.js `BoxGeometry` struts, untextured slabs, or `SphereGeometry` domes is an **instant fail**.
 
 ---
 

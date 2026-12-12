@@ -431,6 +431,7 @@ def get_or_create_gltf_output_group():
 def build_baked_export_material(name, baked):
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
+    mat.use_backface_culling = True  # Exports doubleSided: false on closed solids (saves GPU fill-rate)
     nt = mat.node_tree
     nt.nodes.clear()
 
@@ -489,7 +490,7 @@ def export_hero_glb(obj, filepath):
         export_tangents=True,      # MikkTSpace tangents for crisp Three.js normalMap!
         export_texcoords=True,
         export_materials='EXPORT',
-        export_image_format='WEBP', # Compact 2K textures (use 'AUTO' or 'PNG' for lossless)
+        export_image_format='PNG', # Lossless PNG preserves Tangent Normals & ORM scalar channels (NEVER lossy WebP on Normal/ORM!)
     )
 
 

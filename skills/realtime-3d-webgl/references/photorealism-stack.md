@@ -177,8 +177,8 @@ if (mesh.name.includes('Nozzle') || mesh.name.includes('Canopy')) {
 | :--- | :--- | :--- | :--- |
 | **1. Geometry & AO** | Linear HDR (`HalfFloatType`, `samples: 4`) | `RenderPass`, `N8AOPostPass` / `GTAOPass` | Accurate depth/normal contact shadows before optical scatter. |
 | **2. Optical HDR** | Linear HDR (BEFORE Tone Mapping) | Mipmap/Selective Bloom, Screen-Space Refractive Lensing, Radial Velocity Zoom-Blur, Anamorphic Flare, Chromatic Aberration | Physical energy conservation (`> 1.0` highlights bloom/blur naturally before ACES roll-off). |
-| **3. Tone Mapping & Encode** | Linear HDR → Display sRGB | `ToneMappingEffect` (Stack A) or `OutputPass` (Stack B) | Compresses HDR highlights with filmic roll-off and applies sRGB gamma. |
-| **4. Display Finishing** | Display sRGB (STRICTLY AFTER Tone Mapping) | **Interleaved Gradient Noise (IGN)** Film Grain + Subtle Vignette | Adding `±0.008` grain in linear space gamma-encodes to `0.008^(1/2.4) ≈ 0.13` grey static in deep blacks! Running after `OutputPass` keeps space blacks rich and velvety. |
+| **3. Tone Mapping & Encode** | Linear HDR → Display sRGB | Merged `ToneMapping + DisplayFinish` (Stack A, internal sRGB OETF) or `OutputPass` (Stack B) | Compresses HDR highlights with filmic roll-off and converts cleanly to sRGB. |
+| **4. Display Finishing** | Display sRGB (STRICTLY AFTER sRGB Encode) | **Interleaved Gradient Noise (IGN)** Film Grain + Subtle Vignette | Adding `±0.008` grain in linear space gamma-encodes to `0.008^(1/2.4) ≈ 0.13` grey static in deep blacks! In `pmndrs/postprocessing` on `HalfFloatType`, a *separate* `EffectPass` after `ToneMappingEffect` **still executes in linear space before `<colorspace_fragment>`** — merge grain into the final pass with explicit sRGB OETF (`encodeOutput = false`) so dark space blacks stay pitch-clean and you save a full-res pass! |
 
 ---
 
@@ -208,9 +208,11 @@ import { N8AOPostPass } from 'n8ao';
 // IMPORTANT: Let ToneMappingEffect handle tone mapping inside the composer
 renderer.toneMapping = THREE.NoToneMapping;
 
-// Custom Display-Space sRGB Finishing Effect (IGN Film Grain + Safe Vignette)
-// Runs STRICTLY AFTER ToneMappingEffect so dark blacks stay rich.
-const displayFinishFragment = /* glsl */ `
+// Custom Display-Space sRGB Finishing Effect (ACES Filmic + sRGB OETF + IGN Film Grain + Safe Vignette)
+// IMPORTANT: In pmndrs/postprocessing on HalfFloatType, separate EffectPasses still run in LINEAR space
+// before `<colorspace_fragment>`. Performing sRGB encoding + IGN grain in ONE final pass with
+// `finalPass.encodeOutput = false` keeps dark space blacks 100% clean AND saves a full-res pass!
+const displayFinishSrgbFragment = /* glsl */ `
   uniform float uTime;
   uniform float uGrain;
   uniform float uVignette;
@@ -221,26 +223,36 @@ const displayFinishFragment = /* glsl */ `
     return fract(magic.z * fract(dot(pixelCoord, magic.xy)));
   }
 
+  vec3 linearToSrgbSafe(vec3 lin) {
+    vec3 c = max(lin, vec3(0.0));
+    vec3 lo = c * 12.92;
+    vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
+    return mix(lo, hi, step(vec3(0.0031308), c));
+  }
+
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+    // Convert post-ToneMapping linear [0..1] into true Display sRGB BEFORE adding grain
+    vec3 srgb = linearToSrgbSafe(clamp(inputColor.rgb, 0.0, 1.0));
+
     vec2 px = gl_FragCoord.xy + vec2(fract(uTime * 17.13) * 193.0, fract(uTime * 29.71) * 137.0);
     float grain = (ign(px) - 0.5) * uGrain;
 
-    // Mask grain slightly in deep blacks so dark space stays clean yet band-free
-    float lum = dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-    float grainMask = mix(0.35, 1.0, smoothstep(0.02, 0.25, lum));
+    // Mask grain gently in deep blacks so dark space stays velvety yet band-free
+    float lum = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
+    float grainMask = mix(0.28, 1.0, smoothstep(0.04, 0.30, lum));
 
     // Safe non-reversed smoothstep (NEVER smoothstep(high, low, x)!)
     float dist = distance(uv, vec2(0.5));
-    float vig = 1.0 - smoothstep(0.32, 0.92, dist * (1.0 + uVignette * 0.45));
+    float vig = 1.0 - smoothstep(0.34, 0.94, dist * (1.0 + uVignette * 0.42));
 
-    vec3 col = inputColor.rgb * mix(1.0, vig, uVignette) + grain * grainMask;
+    vec3 col = srgb * mix(1.0, vig, uVignette) + grain * grainMask;
     outputColor = vec4(clamp(col, 0.0, 1.0), inputColor.a);
   }
 `;
 
-class DisplayFinishEffect extends Effect {
-  constructor({ grain = 0.022, vignette = 0.34 } = {}) {
-    super('DisplayFinishEffect', displayFinishFragment, {
+class DisplayFinishSrgbEffect extends Effect {
+  constructor({ grain = 0.018, vignette = 0.30 } = {}) {
+    super('DisplayFinishSrgbEffect', displayFinishSrgbFragment, {
       blendFunction: BlendFunction.NORMAL,
       uniforms: new Map([
         ['uTime', new THREE.Uniform(0)],
@@ -263,17 +275,24 @@ export function createPmndrsPipeline(renderer, scene, camera) {
   // 1. Scene Render (Linear HDR)
   composer.addPass(new RenderPass(scene, camera));
 
-  // 2. Contact Ambient Occlusion (N8AO in Linear HDR)
+  // 2. Contact Ambient Occlusion (N8AO in Linear HDR — ALWAYS halfRes: true for laptop iGPU 60fps!)
   const n8aoPass = new N8AOPostPass(scene, camera, width, height);
   n8aoPass.configuration.aoRadius = 1.6;
   n8aoPass.configuration.distanceFalloff = 1.2;
   n8aoPass.configuration.intensity = 1.85;
-  n8aoPass.configuration.halfRes = false; // set true on integrated GPUs if frame time > 14ms
+  n8aoPass.configuration.halfRes = true; // CRITICAL: prevents 4-8 FPS fill-rate collapse on iGPUs
   n8aoPass.setQualityMode('Medium');
+  // Patch upstream N8AO Poisson denoise loop so ANGLE/D3D11 emits 0 X3595 gradient-in-loop warnings
+  if (n8aoPass.poissonBlurQuad?.material?.fragmentShader) {
+    n8aoPass.poissonBlurQuad.material.fragmentShader =
+      n8aoPass.poissonBlurQuad.material.fragmentShader
+        .replace('texture2D(tDiffuse, uv + offset)', 'textureLod(tDiffuse, uv + offset, 0.0)')
+        .replace('texture2D(sceneDepth, uv + offset)', 'textureLod(sceneDepth, uv + offset, 0.0)');
+    n8aoPass.poissonBlurQuad.material.needsUpdate = true;
+  }
   composer.addPass(n8aoPass);
 
-  // 3. Linear HDR Optical Effects (Mipmap Bloom + Subtle Radial CA)
-  // Add Screen-Space Refractive Lensing / Radial Zoom-Blur effects in this pass too
+  // 3. Pass A (Linear HDR): Merge optical effects (Bloom + CA + depth-safe Lensing/RadialBlur) into 1 pass
   const bloomEffect = new BloomEffect({
     mipmapBlur: true,
     luminanceThreshold: 1.0,
@@ -283,22 +302,34 @@ export function createPmndrsPipeline(renderer, scene, camera) {
   });
 
   const caEffect = new ChromaticAberrationEffect({
-    offset: new THREE.Vector2(0.0006, 0.0003),
+    offset: new THREE.Vector2(0.0005, 0.00025),
     radialModulation: true,
-    modulationOffset: 0.25,
+    modulationOffset: 0.28,
   });
 
   composer.addPass(new EffectPass(camera, bloomEffect, caEffect));
 
-  // 4. Filmic Tone Mapping + Linear-to-sRGB Conversion
+  // 4. Pass B (Final Merged Pass): ACES Tone Mapping -> Internal sRGB OETF -> IGN Grain + Vignette
   const toneMappingEffect = new ToneMappingEffect({
     mode: ToneMappingMode.ACES_FILMIC,
   });
-  composer.addPass(new EffectPass(camera, toneMappingEffect));
+  const displayFinish = new DisplayFinishSrgbEffect({ grain: 0.018, vignette: 0.30 });
+  const finalPass = new EffectPass(camera, toneMappingEffect, displayFinish);
+  finalPass.encodeOutput = false; // DisplayFinishSrgbEffect already emitted Display sRGB!
+  composer.addPass(finalPass);
 
-  // 5. Display sRGB Finishing (IGN Film Grain + Vignette strictly AFTER tone mapping)
-  const displayFinish = new DisplayFinishEffect({ grain: 0.022, vignette: 0.34 });
-  composer.addPass(new EffectPass(camera, displayFinish));
+  // Adaptive Resolution Scaler (keeps laptop iGPUs >= 30-60 FPS instead of stalling!)
+  let quality = 1.0;
+  let frameCount = 0;
+  let accumDt = 0;
+  function applyScale(w, h) {
+    const areaCap = Math.sqrt(2_200_000 / Math.max(1, w * h));
+    const pr = Math.min(window.devicePixelRatio || 1, 2, areaCap) * quality;
+    renderer.setPixelRatio(pr);
+    renderer.setSize(w, h, false);
+    composer.setSize(w, h);
+  }
+  applyScale(width, height);
 
   return {
     composer,
@@ -307,10 +338,21 @@ export function createPmndrsPipeline(renderer, scene, camera) {
     caEffect,
     displayFinish,
     resize(w, h) {
-      composer.setSize(w, h);
+      applyScale(w, h);
     },
-    update(timeSec) {
+    update(timeSec, dtSec = 0) {
       displayFinish.uniforms.get('uTime').value = timeSec;
+      if (dtSec > 0 && dtSec < 0.25) {
+        accumDt += dtSec;
+        if (++frameCount >= 45) {
+          if (accumDt / frameCount > 0.024 && quality > 0.60) {
+            quality = Math.max(0.60, quality * 0.82);
+            applyScale(window.innerWidth, window.innerHeight);
+          }
+          frameCount = 0;
+          accumDt = 0;
+        }
+      }
     },
   };
 }

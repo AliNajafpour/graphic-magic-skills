@@ -255,26 +255,47 @@ export function rectsOverlap(a: ScreenRect, b: DOMRect, pad = 12): boolean {
 }
 
 /**
- * Automatically collapse or dim peripheral HUD panels when a camera mode
- * (e.g. Cockpit View) brings 3D MFDs or focal geometry into their screen region.
+ * Zero-layout-thrash HUD-vs-3D collision guard.
+ * Caches HUD panel rects on mount/resize (NEVER calls getBoundingClientRect() at 60 Hz!)
+ * and only mutates `dataset.hudYield` when the boolean state actually changes.
+ * Also keep `text-transform: none` on math/Greek unit symbols (`γ`, `μ`, `π`), and
+ * hide/dim center aiming reticles in Chase View so they never clutter the hero silhouette.
  */
-export function guardHudAgainst3DZones(
-  hudPanels: HTMLElement[],
-  protectedBoxes: THREE.Box3[],
-  camera: THREE.Camera
-) {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const zones = protectedBoxes
-    .map((b) => projectBox3ToScreenRect(b, camera, vw, vh))
-    .filter((r): r is ScreenRect => r !== null);
+export function createHudCollisionGuard(hudPanels: HTMLElement[]) {
+  let vw = window.innerWidth;
+  let vh = window.innerHeight;
+  let cachedRects = hudPanels.map((p) => p.getBoundingClientRect());
+  const prevState = new WeakMap<HTMLElement, boolean>();
 
-  for (const panel of hudPanels) {
-    const rect = panel.getBoundingClientRect();
-    const occluded = zones.some((z) => rectsOverlap(z, rect, 14));
-    panel.dataset.hudYield = occluded ? 'true' : 'false';
-    // Style `[data-hud-yield="true"]` with subtle slide-away + opacity: 0 + pointer-events: none
+  function measure() {
+    vw = window.innerWidth;
+    vh = window.innerHeight;
+    cachedRects = hudPanels.map((p) => p.getBoundingClientRect());
   }
+
+  window.addEventListener('resize', measure, { passive: true });
+
+  return {
+    measure,
+    update(protectedBoxes: THREE.Box3[], camera: THREE.Camera) {
+      const zones = protectedBoxes
+        .map((b) => projectBox3ToScreenRect(b, camera, vw, vh))
+        .filter((r): r is ScreenRect => r !== null);
+
+      for (let i = 0; i < hudPanels.length; i++) {
+        const panel = hudPanels[i];
+        const occluded = zones.some((z) => rectsOverlap(z, cachedRects[i], 14));
+        if (prevState.get(panel) !== occluded) {
+          prevState.set(panel, occluded);
+          panel.dataset.hudYield = occluded ? 'true' : 'false';
+          // Style `[data-hud-yield="true"]` with subtle slide-away + opacity: 0 + pointer-events: none
+        }
+      }
+    },
+    destroy() {
+      window.removeEventListener('resize', measure);
+    },
+  };
 }
 ```
 

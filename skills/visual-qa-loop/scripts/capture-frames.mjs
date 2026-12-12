@@ -201,6 +201,15 @@ function analyzePngLuminance(pngBuffer) {
     let maxLuma = 0;
     let clippedWhite = 0;
     let nearBlack = 0;
+    // Center 60% viewport ROI catches 3D canvas NaN/bloom blackouts even when perimeter HUD is bright!
+    const cx0 = Math.floor(width * 0.2);
+    const cx1 = Math.floor(width * 0.8);
+    const cy0 = Math.floor(height * 0.2);
+    const cy1 = Math.floor(height * 0.8);
+    let cCount = 0;
+    let cSum = 0;
+    let cSumSq = 0;
+    let cNearBlack = 0;
 
     for (let y = 0; y < height; y++) {
       const rowOffset = y * (stride + 1);
@@ -226,6 +235,7 @@ function analyzePngLuminance(pngBuffer) {
       }
 
       if (y % stepY === 0) {
+        const inCy = y >= cy0 && y <= cy1;
         for (let x = 0; x < width; x += stepX) {
           const idx = x * bpp;
           const r = currRow[idx] / 255;
@@ -239,6 +249,12 @@ function analyzePngLuminance(pngBuffer) {
           if (luma >= 0.96) clippedWhite++;
           if (luma <= 0.02) nearBlack++;
           count++;
+          if (inCy && x >= cx0 && x <= cx1) {
+            cSum += luma;
+            cSumSq += luma * luma;
+            if (luma <= 0.02) cNearBlack++;
+            cCount++;
+          }
         }
       }
 
@@ -252,7 +268,12 @@ function analyzePngLuminance(pngBuffer) {
     const stdDevLuma = Math.sqrt(variance);
     const clippedWhitePct = count ? (clippedWhite / count) * 100 : 0;
     const nearBlackPct = count ? (nearBlack / count) * 100 : 0;
+    const centerMeanLuma = cCount ? cSum / cCount : 0;
+    const centerVar = cCount ? Math.max(0, cSumSq / cCount - centerMeanLuma * centerMeanLuma) : 0;
+    const centerStdDevLuma = Math.sqrt(centerVar);
+    const centerNearBlackPct = cCount ? (cNearBlack / cCount) * 100 : 0;
     const isBlank = stdDevLuma < 0.005 || maxLuma < 0.015;
+    const isCenterBlackout = centerNearBlackPct > 95.5 && centerStdDevLuma < 0.012;
     const isBlownOut = clippedWhitePct > 28;
 
     return {
@@ -265,7 +286,11 @@ function analyzePngLuminance(pngBuffer) {
       maxLuma: Number(maxLuma.toFixed(4)),
       clippedWhitePct: Number(clippedWhitePct.toFixed(2)),
       nearBlackPct: Number(nearBlackPct.toFixed(2)),
+      centerMeanLuma: Number(centerMeanLuma.toFixed(4)),
+      centerStdDevLuma: Number(centerStdDevLuma.toFixed(4)),
+      centerNearBlackPct: Number(centerNearBlackPct.toFixed(2)),
       isBlank,
+      isCenterBlackout,
       isBlownOut,
     };
   } catch (err) {
@@ -375,11 +400,16 @@ async function measureFrameTiming(page, targetFrames) {
       });
     };
 
+    let warmup = 4;
     const tick = (now) => {
       const dt = now - last;
       last = now;
-      if (dt > 0 && dt < 1000) deltas.push(dt);
-      if (deltas.length >= maxFrames || now - startWall > 3000) {
+      if (warmup > 0) {
+        warmup--;
+      } else if (dt > 0 && dt < 2000) {
+        deltas.push(dt);
+      }
+      if (deltas.length >= maxFrames || now - startWall > 5000) {
         finish();
         return;
       }
@@ -390,7 +420,7 @@ async function measureFrameTiming(page, targetFrames) {
       last = t;
       rafId = requestAnimationFrame(tick);
     });
-    setTimeout(finish, 3200);
+    setTimeout(finish, 5200);
   }), targetFrames);
 }
 
@@ -533,7 +563,7 @@ if (!playwright) {
 fs.mkdirSync(opts.outDir, { recursive: true });
 
 const report = {
-  version: '2.0.0',
+  version: '2.1.0',
   url: opts.url,
   mode: opts.mode,
   steps: opts.steps,
@@ -551,8 +581,10 @@ const report = {
   actionResults: [],
   flags: {
     hasBlankCapture: false,
+    hasCenterBlackout: false,
     hasBlownOutCapture: false,
     hasUnloadedFonts: false,
+    hasLowFps: false,
     hasRuntimeDefects: false,
   },
 };
@@ -677,8 +709,10 @@ try {
 
 // Compute Summary Flags
 report.flags.hasBlankCapture = report.captures.some((c) => c.luminance?.ok && c.luminance.isBlank);
+report.flags.hasCenterBlackout = report.captures.some((c) => c.luminance?.ok && c.luminance.isCenterBlackout);
 report.flags.hasBlownOutCapture = report.captures.some((c) => c.luminance?.ok && c.luminance.isBlownOut);
 report.flags.hasUnloadedFonts = (report.fonts?.unloadedDeclaredFonts?.length || 0) > 0 || (report.fonts?.failedFonts?.length || 0) > 0;
+report.flags.hasLowFps = typeof report.frameTiming?.estimatedFps === 'number' && report.frameTiming.estimatedFps < 20;
 report.flags.hasRuntimeDefects =
   report.consoleErrors.length > 0 ||
   report.pageErrors.length > 0 ||
@@ -686,6 +720,7 @@ report.flags.hasRuntimeDefects =
   report.httpErrors.length > 0 ||
   report.failedRequests.length > 0 ||
   report.flags.hasBlankCapture ||
+  report.flags.hasCenterBlackout ||
   report.flags.hasUnloadedFonts;
 
 const reportPath = path.join(opts.outDir, 'qa-report.json');
@@ -702,6 +737,6 @@ console.log(
   `Frame Timing: avg=${report.frameTiming?.avgMs ?? 'n/a'}ms | p95=${report.frameTiming?.p95Ms ?? 'n/a'}ms | estFps=${report.frameTiming?.estimatedFps ?? 'n/a'} | jank>33ms=${report.frameTiming?.jankFramesOver33ms ?? 0}`,
 );
 console.log(
-  `Flags: blankCanvas=${report.flags.hasBlankCapture} | bloomBlowout=${report.flags.hasBlownOutCapture} | unloadedFonts=${report.flags.hasUnloadedFonts}`,
+  `Flags: blankCanvas=${report.flags.hasBlankCapture} | centerBlackout=${report.flags.hasCenterBlackout} | bloomBlowout=${report.flags.hasBlownOutCapture} | unloadedFonts=${report.flags.hasUnloadedFonts} | lowFps=${report.flags.hasLowFps}`,
 );
 console.log(`Report saved: ${reportPath}`);
